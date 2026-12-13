@@ -1,0 +1,1051 @@
+"use strict";
+
+const paths = {
+  circle:'<circle cx="12" cy="12" r="8.5"/>',
+  moon: '<path d="M21 13A9 9 0 1 1 11 3a7.5 7.5 0 0 0 10 10Z"/>',
+  sun: '<path d="M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+  settings: '<path d="M9.6 4.3 10.3 2h3.4l.7 2.3 2 .9 2.3-1.1 2.4 2.5-1.2 2.2.8 2 2.1.6v3l-2.4.6-.8 1.8 1 2.1-2.4 2.1-2-1-2 .7-.6 2h-3.4l-.7-2-1.9-.8-2.2.9-2.3-2.3 1.1-2.3-.8-1.8-2.2-.7v-3.2l2.3-.8.8-1.9-.9-2 2.4-2.3 2.1 1.1Z M15.6 12.3a3.6 3.6 0 1 0-7.2 0 3.6 3.6 0 1 0 7.2 0Z"/>',
+  globe: '<path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2c-5.7 5-5.7 15 0 20 5.7-5 5.7-15 0-20Z"/>',
+  paste: '<path d="M9 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3M9 3h6v4H9zm-1 9h8m-8 4h5"/>',
+  expand: '<path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/>',
+  mic: '<path d="M9 5a3 3 0 1 1 6 0v6a3 3 0 1 1-6 0ZM5 10v1a7 7 0 0 0 14 0v-1m-7 8v4m-4 0h8"/>',
+  book: '<path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2Zm0 0v15"/>',
+  bookmark: '<path d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4.5L5 21Z"/>',
+  download: '<path d="M12 3v12m-5-5 5 5 5-5M3 16v4h18v-4"/>',
+  upload: '<path d="M12 15V3M7 8l5-5 5 5M3 16v4h18v-4"/>',
+  edit: '<path d="m15 5 4 4M3 21l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L4 16Z"/>',
+  clip: '<path d="M8.5 12.5l6.8-6.8a3.2 3.2 0 0 1 4.5 4.5l-8.5 8.5a5 5 0 0 1-7.1-7.1l8.1-8.1M8 13l6.5-6.5" />',
+  languages: '<path d="M2 5h13M8 2v3m5 0c-1 5-4.5 9-9 11m1-8c1 3 3 6 6 8m1 5 4.5-10L21 21m-7.4-3.5h5.8"/>',
+  history: '<path d="M3.1 12a9 9 0 1 1 2.7 6.4M3 5v7h7m2-5v5l3 2"/>',
+  cards: '<rect x="6" y="7" width="14" height="13" rx="2"/><path d="M3 16V6a2 2 0 0 1 2-2h11M10 12h6m-6 4h4"/>',
+  device: '<rect x="8" y="3" width="8" height="18" rx="2"/><path d="M11 17h2"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
+  "chevron-right": '<path d="m9 6 6 6-6 6"/>',
+  swap: '<path d="M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4"/>',
+  arrow: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
+  text: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  x: '<path d="m6 6 12 12M18 6 6 18"/>',
+  volume: '<path d="M3 10v4h4l5 4V6l-5 4H3Zm13-1a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/>',
+  sparkle: '<path d="m12 2 2.7 7.3L22 12l-7.3 2.7L12 22l-2.7-7.3L2 12l7.3-2.7L12 2Z"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 4H6a2 2 0 0 0-2 2v10"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  check: '<path d="m5 12 4 4L19 6"/>',
+  search: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.3 15.3 4.2 4.2"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>',
+  flip: '<path d="M20 7v5h-5M4 17v-5h5M5 9a7.5 7.5 0 0 1 12-3l3 3M4 15l3 3a7.5 7.5 0 0 0 12-3"/>'
+};
+const languages = {
+  ja: "日本語", en: "英語", ko: "韓国語", "zh-CN": "中国語（簡体字）", "zh-TW": "中国語（繁体字）",
+  es: "スペイン語", fr: "フランス語", de: "ドイツ語", it: "イタリア語", pt: "ポルトガル語",
+  ru: "ロシア語", vi: "ベトナム語", th: "タイ語", id: "インドネシア語", ms: "マレー語",
+  tl: "フィリピン語", hi: "ヒンディー語", ar: "アラビア語", nl: "オランダ語",
+  pl: "ポーランド語", tr: "トルコ語", uk: "ウクライナ語", sv: "スウェーデン語",
+  cs: "チェコ語", el: "ギリシャ語", he: "ヘブライ語", ro: "ルーマニア語", da: "デンマーク語",
+  fi: "フィンランド語", no: "ノルウェー語", hu: "ハンガリー語", fa: "ペルシャ語"
+};
+const displayNames = new Intl.DisplayNames(["ja"], { type: "language" });
+const dateFormat = new Intl.DateTimeFormat("ja-JP", { dateStyle: "medium", timeStyle: "short" });
+const numberFormat = new Intl.NumberFormat("ja-JP");
+const limit = 3000;
+const storageKey = "honyakun.pages.v1";
+const byId = (id) => document.getElementById(id);
+const input = byId("source-text");
+const source = byId("source-language");
+const target = byId("target-language");
+const output = byId("output-text");
+const outputPanel = byId("output-panel");
+const detectedLanguage = byId("detected-language");
+const characterCount = byId("character-count");
+const clearText = byId("clear-text");
+const speakSource = byId("speak-source");
+const speakOutput = byId("speak-output");
+const copyOutput = byId("copy-output");
+const saveOutput = byId("save-output");
+const swap = byId("swap");
+const message = byId("form-message");
+const dialog = byId("card-dialog");
+const flipped = new Set();
+const translationCache = new Map();
+const textEncoder = new TextEncoder();
+const autoDelay = 150;
+const optKey = 'honyakun.pages.prefs.v2';
+let prefs = {remember:true, backup:true, pair:true, rate:'1', dark:false, from:'auto', to:'en'};
+try { Object.assign(prefs,JSON.parse(localStorage.getItem(optKey))); } catch {}
+function savePrefs(){try{localStorage.setItem(optKey,JSON.stringify(prefs))}catch{notify('設定を保存できませんでした')}}
+let overrideDirection = false, editing = null, revision = 0;
+const on=(id,fn)=>byId(id).addEventListener('click',fn);
+
+
+const timeout = 8000;
+let data = readData();
+let result = null;
+let previousResult = null;
+let currentRequest = null;
+let translateTimer = null;
+let pendingHistory = null;
+let historyTimer = null;
+let composing = false;
+let inputFrame = null;
+let translationError = "";
+let lastEditAt = 0;
+let toastTimer;
+
+function node(tag, className, content) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (content !== undefined) element.textContent = content;
+  return element;
+}
+
+function setIcon(element, name) {
+  element.dataset.icon = name;
+  element.setAttribute("aria-hidden", "true");
+  element.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" focusable="false">' + paths[name] + "</svg>";
+  return element;
+}
+
+function icon(name, className) {
+  return setIcon(node("span", className), name);
+}
+
+function control(className, glyph, label, action, iconOnly = false) {
+  const button = node("button", className);
+  button.type = "button";
+  button.append(icon(glyph));
+  if (iconOnly) {
+    button.title = label;
+    button.setAttribute("aria-label", label);
+  } else {
+    button.append(node("span", "", label));
+  }
+  button.addEventListener("click", action);
+  return button;
+}
+
+function readData() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(storageKey));
+    return {
+      history: Array.isArray(stored?.history) ? stored.history : [],
+      cards: Array.isArray(stored?.cards) ? stored.cards : []
+    };
+  } catch {
+    return { history: [], cards: [] };
+  }
+}
+
+function updateData(change) {
+  const updated = change(readData());
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(updated));
+  } catch {
+    notify("このブラウザに保存できませんでした。空き容量や保存設定を確認してください。");
+    return false;
+  }
+  data = updated;
+  renderCollections();
+  return true;
+}
+
+function notify(text) {
+  const toast = byId("toast");
+  (document.querySelector('dialog[open]') || document.body).append(toast);
+  toast.hidden = false;
+  toast.textContent = text;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.hidden = true; document.body.append(toast); }, 3800);
+}
+
+function canonicalLanguage(code) {
+  if (!code) return "";
+  if (/^zh-(tw|hk|hant)$/i.test(code)) return "zh-TW";
+  if (/^zh(-cn|-hans)?$/i.test(code)) return "zh-CN";
+  if (code === "iw") return "he";
+  if (code === "fil") return "tl";
+  if (code === "nb") return "no";
+  return code;
+}
+
+function languageName(code) {
+  if (!code || code === "auto") return "自動検出";
+  if (languages[code]) return languages[code];
+  try { return displayNames.of(code); } catch { return code; }
+}
+
+function fillLanguages(select, allowAuto, selected) {
+  if (allowAuto) select.add(new Option("自動検出", "auto"));
+  Object.entries(languages).forEach(([code, name]) => select.add(new Option(name, code)));
+  select.value = selected;
+}
+
+function setLanguage(select, value) {
+  if (value && !Array.from(select.options).some((option) => option.value === value)) {
+    select.add(new Option(languageName(value), value));
+  }
+  if (value) select.value = value;
+}
+
+function countCharacters(value) {
+  let size = 0;
+  for (const character of value) size++;
+  return size;
+}
+
+function sameCard(first, second) {
+  return first && second && first.original === second.original && first.translation === second.translation
+    && first.from === second.from && first.to === second.to;
+}
+
+function hasCard(entry) {
+  return data.cards.some((card) => sameCard(card, entry));
+}
+
+function addCard(entry) {
+  if (hasCard(entry)) return true;
+  const card = { ...entry, id: newId(), at: Date.now() };
+  const success = updateData((previous) => ({
+    ...previous, cards: previous.cards.some((item) => sameCard(item, card)) ? previous.cards : [card, ...previous.cards]
+  }));
+  if (success) notify("カードに保存しました");
+  return success;
+}
+
+function newId() {
+  return globalThis.crypto?.randomUUID?.() || Date.now() + "-" + Math.random().toString(36).slice(2);
+}
+
+function updateSaveButton() {
+  const saved = hasCard(result);
+  saveOutput.disabled = !result || saved;
+  const glyph = saved ? "check" : "plus";
+  saveOutput.title = saved ? '保存済み' : 'カードに追加';
+  saveOutput.setAttribute('aria-label',saveOutput.title);
+  if (saveOutput.firstElementChild.dataset.icon === glyph) return;
+  saveOutput.classList.toggle("is-saved", saved);
+  setIcon(saveOutput.firstElementChild, glyph);
+  saveOutput.lastElementChild.textContent = saved ? "保存済み" : "カードに追加";
+}
+
+function updateInputControls() {
+  const value = input.value;
+  const count = numberFormat.format(countCharacters(value)) + " / 3,000";
+  if (characterCount.textContent !== count) characterCount.textContent = count;
+  clearText.hidden = !value;
+  speakSource.disabled = !value.trim() || !("speechSynthesis" in window);
+}
+
+function labels(){
+  for(const [id,code] of [['source-name',source.value],['target-name',target.value]]){
+    const name=languageName(code);
+    if(byId(id).textContent!==name)byId(id).textContent=name;
+  }
+}
+function updateTranslation(){
+  const pending=!!(currentRequest || translateTimer || composing);
+  speakOutput.disabled=!result || !window.speechSynthesis;
+  copyOutput.disabled=byId('expand').disabled=!result;
+  swap.disabled=composing;
+  outputPanel.setAttribute('aria-busy',String(!!currentRequest));
+  const visible=result || (pending ? previousResult : null);
+  outputPanel.classList.toggle('empty',!visible && !translationError && !input.value.trim());
+  output.classList.toggle('is-placeholder', !visible);
+  const next=visible?.translation || (translationError?'翻訳できませんでした':'翻訳結果');
+  if(output.textContent!==next){output.textContent=next;output.scrollTop=0}
+  output.lang=visible?.to || 'ja';
+  output.style.opacity=!result && visible?'.52':'1';
+  message.textContent=translationError;
+  byId('retry').hidden=!translationError;
+  detectedLanguage.textContent=currentRequest?'翻訳中…':result ?
+    [result.sourceChoice==='auto' && result.from ? languageName(result.from)+'を検出':'',result.engine==='MyMemory' ? 'MyMemory':''].filter(Boolean).join(' · '):'';
+  labels();updateSaveButton();
+}
+function scheduleInputUpdate() {
+  if (inputFrame !== null) return;
+  inputFrame = requestAnimationFrame(() => {
+    inputFrame = null;
+    if (composing) return;
+    updateInputControls();
+    updateTranslation();
+  });
+}
+
+function cancelTranslation() {
+  revision++;
+  clearTimeout(translateTimer);
+  translateTimer = null;
+  currentRequest?.abort();
+  currentRequest = null;
+  clearTimeout(historyTimer);
+  pendingHistory = null;
+}
+
+function invalidateTranslation() {
+  cancelTranslation();
+  previousResult = input.value ? result || previousResult : null;
+  result = null;
+  translationError = "";
+}
+
+function queueTranslation(delay=autoDelay){
+  invalidateTranslation();
+  lastEditAt=Date.now();
+  const version=revision;
+  if(!input.value){
+    overrideDirection=false;
+    if(source.value==='auto' && prefs.pair && ['ja','en'].includes(target.value) && ['ja','en'].includes(prefs.to))target.value=prefs.to;
+  }
+  if(input.value && !composing){
+    translateTimer=setTimeout(()=>{
+      if(composing||version!==revision)return;
+      translateTimer=null;
+      const original=input.value.trim();
+      if(original && countCharacters(original)<=limit){
+        // Only infer an output direction while the user has left the source automatic.
+        if(source.value==='auto' && prefs.pair && !overrideDirection && ['ja','en'].includes(target.value)){
+          const guess=guessSource(original,'en');
+          target.value=guess==='ja'?'en':guess==='en' && /[a-z]/i.test(original)?'ja':prefs.to;
+          if(!['ja','en'].includes(target.value))target.value='en';
+        }
+        translate(original,source.value,target.value); return;
+      }
+      if(original)translationError='原文は3,000文字以内で入力してください。';
+      previousResult=null;
+      updateTranslation();
+    },delay);
+  }
+  scheduleInputUpdate();
+}
+function updateLanguage(changed){
+  flushHistory();
+  if(source.value===target.value){
+    if(changed===source)target.value=source.value==='en'?'ja':'en';
+    else source.value='auto';
+  }
+  overrideDirection=changed===target;
+  prefs.from=source.value;prefs.to=target.value;savePrefs();
+  previousResult=result=null;
+  labels();queueTranslation(0);
+}
+function splitText(value, byteLimit) {
+  const chunks = [];
+  let rest = value;
+  while (rest.length) {
+    let end = 0;
+    let bytes = 0;
+    let boundary = 0;
+    for (const character of rest) {
+      const length = textEncoder.encode(character).length;
+      if (bytes + length > byteLimit) break;
+      bytes += length;
+      end += character.length;
+      if (/[\s。！？.!?]/u.test(character)) boundary = end;
+    }
+    const cut = end < rest.length && boundary > end / 2 ? boundary : end;
+    const part = rest.slice(0, cut);
+    const leading = part.match(/^\s*/u)[0];
+    const trailing = part.slice(leading.length).match(/\s*$/u)[0];
+    chunks.push({ leading, trailing, text: part.trim() });
+    rest = rest.slice(cut);
+  }
+  return chunks;
+}
+
+async function googleTranslate(text, sourceLanguage, targetLanguage, signal) {
+  const chunks = splitText(text, 1730);
+  let detected = "";
+  const results = [];
+  for (const chunk of chunks) {
+    if (!chunk.text) {
+      results.push(chunk.leading + chunk.trailing);
+      continue;
+    }
+    const parameters = new URLSearchParams({
+      client: "gtx", sl: detected || sourceLanguage, tl: targetLanguage, dt: "t", q: chunk.text
+    });
+    const payload = await fetchTranslation("https://translate.googleapis.com/translate_a/single?" + parameters, signal);
+    const segments = payload?.[0];
+    const translation = Array.isArray(segments) ? segments.map((segment) => segment?.[0] || "").join("") : "";
+    if (!translation.trim()) throw new Error("Empty translation");
+    if (!detected && sourceLanguage === "auto") detected = canonicalLanguage(payload[2]);
+    results.push(chunk.leading + translation.trim() + chunk.trailing);
+  }
+  return { translation: results.join(""), from: detected || (sourceLanguage === "auto" ? "" : sourceLanguage) };
+}
+
+async function fetchTranslation(url, signal) {
+  const response = await fetch(url, { signal, credentials: "omit", referrerPolicy: "no-referrer" });
+  if (!response.ok) throw new Error("Translation HTTP " + response.status);
+  return response.json();
+}
+
+const scriptClues = [
+  ["ja", /[\p{Script=Hiragana}\p{Script=Katakana}]/u], ["ko", /\p{Script=Hangul}/u],
+  ["th", /\p{Script=Thai}/u], ["hi", /\p{Script=Devanagari}/u], ["el", /\p{Script=Greek}/u],
+  ["he", /\p{Script=Hebrew}/u], ["fa", /[پچژگ]/u], ["ar", /\p{Script=Arabic}/u],
+  ["uk", /[іїєґ]/iu], ["ru", /\p{Script=Cyrillic}/u]
+];
+const latinClues = [
+  ["vi", /[ăơưđạảấầẩẫậắằẳẵặẹẻẽếềểễệỏốồổỗộớờởỡợứừửữự]/iu],
+  ["tr", /[ğış]|(?<!\p{L})(?:merhaba|teşekkürler)(?!\p{L})/iu],
+  ["fr", /\b(?:bonjour|bonsoir|merci|salut|avec|comment|vous|suis)\b/iu],
+  ["es", /[¿¡ñ]|\b(?:hola|gracias|estoy|buenos|muchas|puedes)\b/iu],
+  ["de", /ß|\b(?:hallo|danke|tschüss|und|ich|wie|guten)\b/iu],
+  ["it", /\b(?:ciao|grazie|buongiorno|arrivederci|sono)\b/iu],
+  ["pt", /[ãõ]|\b(?:olá|obrigad[oa]|português|bom)\b/iu],
+  ["id", /\b(?:terima kasih|selamat|apa kabar|saya)\b/iu],
+  ["tl", /\b(?:kumusta|salamat|magandang)\b/iu],
+  ["nl", /\b(?:bedankt|goedemorgen|jullie)\b/iu]
+];
+
+function guessSource(text, to) {
+  const script = scriptClues.find(([, clue]) => clue.test(text));
+  if (script) return script[0];
+  if (/\p{Script=Han}/u.test(text)) {
+    if (to === "ja" || /[这们译语谢欢见]/u.test(text)) return "zh-CN";
+    if (/[這們譯語謝歡見]/u.test(text)) return "zh-TW";
+    return navigator.language.startsWith("zh") ? "zh-CN" : "ja";
+  }
+  return latinClues.find(([, clue]) => clue.test(text))?.[0] || "en";
+}
+
+function decodeTranslation(value) {
+  const container = document.createElement("template");
+  container.innerHTML = value.replace(/</g, "&lt;");
+  return container.content.textContent.trim();
+}
+
+async function myMemoryTranslate(text, sourceLanguage, to, signal) {
+  const from = sourceLanguage === "auto" ? guessSource(text, to) : sourceLanguage;
+  if (from === to) {
+    if (sourceLanguage !== "auto") return { translation: text, from };
+    throw new Error("Fallback needs a distinct source language");
+  }
+  const chunks = splitText(text, 490);
+  const translated = [];
+  for (let start = 0; start < chunks.length; start += 4) {
+    const batch = await Promise.all(chunks.slice(start, start + 4).map(async (chunk) => {
+      if (!chunk.text) return chunk.leading + chunk.trailing;
+      const parameters = new URLSearchParams({ q: chunk.text, langpair: from + "|" + to });
+      const payload = await fetchTranslation("https://api.mymemory.translated.net/get?" + parameters, signal);
+      const raw = payload.responseData?.translatedText;
+      if (Number(payload.responseStatus) !== 200 || payload.quotaFinished || !raw?.trim()) {
+        throw new Error("Fallback translation unavailable");
+      }
+      return chunk.leading + decodeTranslation(raw) + chunk.trailing;
+    }));
+    translated.push(...batch);
+  }
+  return { translation: translated.join(""), from };
+}
+
+async function requestTranslation(original, from, to, controller) {
+  // Give Google a brief head start and start the backup immediately on error.
+  // The deadline also resolves the UI if a service stops responding.
+  let startBackup;
+  const backupGate = new Promise((resolve) => { startBackup = resolve; });
+  const backupTimer = prefs.backup ? setTimeout(startBackup, original.length>450 ? 2400 : 850) : null;
+  let rejectOnAbort;
+  const cancelled = new Promise((_, reject) => { rejectOnAbort = reject; });
+  const abort = () => rejectOnAbort(new Error("Translation cancelled"));
+  const deadline = setTimeout(() => controller.abort(), timeout);
+  const { signal } = controller;
+  signal.addEventListener("abort", abort, { once: true });
+  const primary = googleTranslate(original, from, to, signal).catch((error) => {
+    startBackup();
+    throw error;
+  });
+  const backup = backupGate.then(() => {
+    if (!prefs.backup || signal.aborted) throw new Error("Translation cancelled");
+    return myMemoryTranslate(original, from, to, signal).then(r=>({...r,engine:'MyMemory'}));
+  });
+  try {
+    return await Promise.race([Promise.any([primary, backup]), cancelled]);
+  } finally {
+    clearTimeout(backupTimer);
+    clearTimeout(deadline);
+    signal.removeEventListener("abort", abort);
+    controller.abort();
+    startBackup();
+  }
+}
+
+function flushHistory() {
+  clearTimeout(historyTimer);
+  const entry = pendingHistory;
+  pendingHistory = null;
+  if (!prefs.remember || !entry || sameCard(data.history[0], entry)) return;
+  updateData((previous) => ({
+    ...previous,
+    history: sameCard(previous.history[0], entry) ? previous.history : [entry, ...previous.history.filter(item=>!sameCard(item,entry))]
+  }));
+}
+
+function acceptTranslation(translated, original, sourceChoice, to) {
+  result = { ...translated, original, sourceChoice, to, id: newId(), at: Date.now() };
+  previousResult = null;
+  pendingHistory = result;
+  historyTimer = setTimeout(flushHistory, Math.max(0, 850 - (Date.now() - lastEditAt)));
+}
+
+async function translate(original, sourceChoice, to) {
+  const key = JSON.stringify([original, sourceChoice, to]);
+  const stored = data.history.find(v=>v.original===original && v.to===to && (v.sourceChoice===sourceChoice || v.from===sourceChoice));
+  const preset = phrases.flatMap(p=>p[1]).find(([ja,en])=>
+    (original===ja && to==='en' && ['ja','auto'].includes(sourceChoice)) ||
+    (original===en && to==='ja' && ['en','auto'].includes(sourceChoice)));
+  const cached = translationCache.get(key) || (stored && {translation:stored.translation,from:stored.from,engine:stored.engine}) ||
+    (preset && {translation:to==='ja'?preset[0]:preset[1],from:to==='ja'?'en':'ja'});
+  if (cached) {
+    acceptTranslation(cached, original, sourceChoice, to);
+    updateTranslation();
+    return;
+  }
+  const version=revision;
+  const request = new AbortController();
+  currentRequest = request;
+  updateTranslation();
+  try {
+    const translated = await requestTranslation(original, sourceChoice, to, request);
+    if (currentRequest !== request || version!==revision || composing || input.value.trim()!==original) return;
+    translationCache.set(key, translated);
+    if (translationCache.size > 60) translationCache.delete(translationCache.keys().next().value);
+    acceptTranslation(translated, original, sourceChoice, to);
+  } catch {
+    if (currentRequest === request) {
+      previousResult = null;
+      translationError=navigator.onLine?'接続できませんでした。言語を指定するか、もう一度お試しください。':'オフラインです。接続後に再試行します。';
+    }
+  } finally {
+    if (currentRequest === request) {
+      currentRequest = null;
+      updateTranslation();
+    }
+  }
+}
+
+function swapLanguages() {
+  const oldSource = source.value === "auto" ? (result?.from || (target.value==="ja"?"en":"ja")) : source.value;
+  if (!oldSource || composing) return;
+  const previous = result;
+  if(previous?.translation.length>limit){notify('3,000文字を超える訳文は入れ替えできません');return}
+  flushHistory();
+  setLanguage(source, target.value);
+  setLanguage(target, oldSource);
+  if (previous) input.value = previous.translation;
+  previousResult=result=null;overrideDirection=true;
+  prefs.from=source.value;prefs.to=target.value;savePrefs();labels();
+  queueTranslation(0);
+  input.focus();
+}
+
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    notify("訳文をコピーしました");
+  } catch {
+    notify("コピーできませんでした。訳文を選択してコピーしてください。");
+  }
+}
+
+function speak(text, language) {
+  if (!text || !("speechSynthesis" in window)) return;
+  if(speechSynthesis.speaking){speechSynthesis.cancel();if(speak.last===text)return}
+  speak.last=text;
+  const speech = new SpeechSynthesisUtterance(text);
+  if (language && language !== "auto") speech.lang = language;
+  speech.rate=Number(prefs.rate)||1;
+  if (language==='auto') speech.lang=guessSource(text,target.value);
+  speech.onerror = ({ error }) => {
+    if (error !== "canceled" && error !== "interrupted") notify("読み上げを利用できませんでした。");
+  };
+  speechSynthesis.cancel();
+  speechSynthesis.speak(speech);
+}
+
+function openEntry(entry) {
+  flushHistory();
+  cancelTranslation();
+  previousResult = null;
+  translationError = "";
+  setLanguage(source, entry.sourceChoice || entry.from || "auto");
+  setLanguage(target, entry.to);
+  input.value = entry.original;
+  result = entry;overrideDirection=false;
+  updateInputControls();
+  updateTranslation();
+  location.hash = "translate";
+  window.scrollTo({top:0,behavior:"instant"});
+}
+
+function pairTag(entry) {
+  const pair = node("span", "pair");
+  pair.append(node("span", "", languageName(entry.from)), icon("arrow"), node("span", "", languageName(entry.to)));
+  return pair;
+}
+
+function showPage() {
+  const requested = location.hash.slice(1);
+  const page = ["translate", "history", "cards"].includes(requested) ? requested : "translate";
+  document.querySelectorAll(".page").forEach((section) => { section.hidden = section.id !== page + "-page"; });
+  document.querySelectorAll("[data-page]").forEach((link) => {
+    if (link.dataset.page === page) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
+  renderCollections();
+}
+
+function findEntries(entries, query) {
+  const term = query.trim().normalize("NFKC").toLocaleLowerCase();
+  if (!term) return entries;
+  return entries.filter((entry) => [entry.original, entry.translation, languageName(entry.from), languageName(entry.to)]
+    .some((value) => value.normalize("NFKC").toLocaleLowerCase().includes(term)));
+}
+
+function summaryRow(entry, handleClick) {
+  const button = node("button", "preview-row");
+  button.type = "button";
+  const texts = node("span", "preview-text");
+  texts.append(node("span", "", entry.original), node("span", "", entry.translation));
+  Array.from(texts.children).forEach((element) => { element.dir = "auto"; });
+  button.append(texts, icon("chevron-right"));
+  button.addEventListener("click", handleClick);
+  return button;
+}
+
+function renderOverview() {
+  const recent = byId("recent-history");
+  recent.replaceChildren();
+  if (!data.history.length) recent.append(node("p", "summary-empty", "翻訳すると、ここに履歴が表示されます。"));
+  else data.history.slice(0, 3).forEach((entry) => recent.append(summaryRow(entry, () => openEntry(entry))));
+
+  renderPhrases();
+}
+function emptyState(glyph, title, detail, linkText) {
+  const empty = node("div", "empty-state");
+  empty.append(icon(glyph, "tile-icon lavender"), node("h2", "", title), node("p", "", detail));
+  if (linkText) {
+    const link = node("a", "button secondary", linkText);
+    link.href = "#translate";
+    empty.append(link);
+  }
+  return empty;
+}
+
+function deleteEntry(list, entry) {
+  const label = list === "cards" ? "このカード" : "この履歴";
+  if (!window.confirm(label + "を削除しますか？")) return;
+  const success = updateData((previous) => ({
+    ...previous, [list]: previous[list].filter(({ id }) => id !== entry.id)
+  }));
+  if (success) {
+    flipped.delete(entry.id);
+    notify(label + "を削除しました");
+  }
+}
+
+function historyRow(entry) {
+  const row = node("article", "entry");
+  const head = node("div", "entry-head");
+  const metadata = node("div", "entry-meta");
+  const date = node("time", "", dateFormat.format(entry.at));
+  date.dateTime = new Date(entry.at).toISOString();
+  metadata.append(pairTag(entry), date);
+  const actions = node("div", "entry-actions");
+  const saved = hasCard(entry);
+  const add = control("add-button" + (saved ? " is-saved" : ""), saved ? "check" : "plus",
+    saved ? "保存済み" : "カードに追加", () => addCard(entry));
+  add.disabled = saved;
+  actions.append(add, control("icon-button", "trash", "履歴を削除", () => deleteEntry("history", entry), true));
+  head.append(metadata, actions);
+  const texts = node("button", "entry-text");
+  texts.type = "button";
+  texts.title = "翻訳画面で開く";
+  texts.append(node("span", "", entry.original), node("span", "", entry.translation));
+  Array.from(texts.children).forEach((element) => { element.dir = "auto"; });
+  texts.addEventListener("click", () => openEntry(entry));
+  row.append(head, texts);
+  return row;
+}
+
+function paged(list,items,render){
+  list.replaceChildren();
+  let position=0;
+  function append(){
+    const rows=items.slice(position,position+36).map(render);
+    position+=rows.length;
+    list.append(...rows);
+    if(position<items.length){
+      const more=node('button','button more','さらに表示（残り'+(items.length-position)+'件）');
+      more.onclick=()=>{more.remove();append()};
+      list.append(more);
+    }
+  }
+  append();
+}
+function renderHistory() {
+  const list = byId("history-list");
+  const matching = findEntries(data.history, byId("history-search").value);
+  if (matching.length) paged(list,matching,historyRow);
+  else if (data.history.length) list.replaceChildren(emptyState("search", "一致する履歴がありません", "別の言葉で検索してください。"));
+  else list.replaceChildren(emptyState("history", "翻訳履歴はまだありません", "翻訳が完了すると、自動でここに保存されます。", "翻訳する"));
+}
+
+function studyCard(entry) {
+  const card = node("article", "study-card");
+  card.id = "card-" + entry.id;
+  const head = node("div", "study-head");
+  const language = node("span", "study-language");
+  head.append(language, control("icon-button", "trash", "カードを削除", () => deleteEntry("cards", entry), true));
+  const mark=control('icon-button'+(entry.learned?' learned':''),entry.learned?'check':'circle',entry.learned?'未習得に戻す':'覚えた',()=>setLearned(entry,!entry.learned),true);
+  mark.setAttribute('aria-pressed',String(!!entry.learned));
+  head.insertBefore(mark,head.lastElementChild);
+  head.insertBefore(control('icon-button','edit','カードを編集',()=>editCard(entry),true),head.lastElementChild);
+  if(entry.learned)language.classList.add('mastered');
+  const face = node("button", "study-face");
+  face.type = "button";
+  const visibleText = node("span");
+  visibleText.dir = "auto";
+  face.append(visibleText);
+  const footer = node("div", "study-footer");
+  const flip = control("flip-button", "flip", "訳文を見る", toggleFace);
+  const audio = control("icon-button", "volume", "表示中の言葉を読み上げ", () => {
+    const isBack = flipped.has(entry.id);
+    speak(isBack ? entry.translation : entry.original, isBack ? entry.to : entry.from);
+  }, true);
+  audio.disabled = !("speechSynthesis" in window);
+  footer.append(flip, audio);
+  card.append(head, face, footer);
+  face.addEventListener("click", toggleFace);
+  renderFace();
+  return card;
+
+  function toggleFace() {
+    if (flipped.has(entry.id)) flipped.delete(entry.id);
+    else flipped.add(entry.id);
+    renderFace();
+  }
+
+  function renderFace() {
+    const isBack = flipped.has(entry.id);
+    const code = isBack ? entry.to : entry.from;
+    card.classList.toggle("is-flipped", isBack);
+    language.textContent = (isBack ? "訳文" : "原文") + " / " + languageName(code);
+    visibleText.textContent = isBack ? entry.translation : entry.original;
+    visibleText.lang = code;
+    flip.lastElementChild.textContent = isBack ? "原文に戻る" : "訳文を見る";
+    face.title = flip.lastElementChild.textContent;
+  }
+}
+
+function renderCardList() {
+  const list = byId("card-list");
+  const matching=chosenCards();
+  byId('practice').disabled=!matching.length;
+  byId("card-count").textContent = (matching.length === data.cards.length ? matching.length : matching.length + " / " + data.cards.length) + "枚";
+  if (matching.length) paged(list,matching,studyCard);
+  else if (data.cards.length) list.replaceChildren(emptyState("search", "一致するカードがありません", "検索条件を変更してください。"));
+  else list.replaceChildren(emptyState("cards", "保存カードはまだありません", "翻訳結果や履歴から、覚えたい言葉を追加しましょう。", "翻訳する"));
+}
+
+function renderCollections() {
+  if (!byId("translate-page").hidden) {
+    renderOverview();
+    updateSaveButton();
+  } else if (!byId("history-page").hidden) {
+    renderHistory();
+  } else {
+    renderCardList();
+  }
+}
+
+
+// Short, reviewed phrases also work without a network request.
+const phrases=[
+ ['旅行',[
+  ['駅はどこですか？','Where is the station?',0],
+  ['写真を撮ってもらえますか？','Could you take a photo of me?',1],
+  ['カードは使えますか？','Can I pay by card?',2]]],
+ ['日常',[
+  ['もう一度言ってください。','Could you say that again?',3],
+  ['ちょっと待ってください。','Just a moment, please.',4],
+  ['手伝ってくれてありがとう。','Thanks for helping me.',5]]],
+ ['学校',[
+  ['質問してもいいですか？','Can I ask a question?',3],
+  ['何時に始まりますか？','What time does it start?',4],
+  ['一緒に勉強しよう。',"Let’s study together.",6]]],
+ ['食事',[
+  ['おすすめは何ですか？','What do you recommend?',3],
+  ['お水をいただけますか？','Could I have some water?',7],
+  ['お会計をお願いします。','Could we get the bill, please?',2]]]
+];
+const spots=[
+ '<g transform="rotate(-10 40 40)"><path fill="#8cccae" d="M8 29 30 22l18 8 20-6v36l-20 6-18-8-22 6Z"/><path fill="#bce6c8" d="M8 29 30 22v36l-22 6Zm40 1 20-6v36l-20 6Z"/><path d="M9 44l21-9 18 14 20-5M20 34l-3 27m21-16-4 15" stroke="white" stroke-width="4" fill="none"/></g><path d="M45 47S28 31 28 20a17 17 0 0 1 34 0c0 11-17 27-17 27Z" fill="#fc756a"/><circle cx="45" cy="20" r="7" fill="#fff6ee"/>',
+ '<g transform="rotate(9 40 40)"><path d="M21 26 28 13h22l8 13" fill="#56619e"/><rect x="12" y="17" width="11" height="6" rx="2" fill="#ffa367"/><rect x="6" y="21" width="68" height="43" rx="10" fill="#525e98"/><rect x="6" y="20" width="68" height="38" rx="8" fill="#8da1ed"/><path d="M6 35h68v16H6" fill="#7384d1"/><circle cx="41" cy="42" r="20" fill="#f2f3ff"/><circle cx="41" cy="42" r="15" fill="#333965"/><circle cx="41" cy="42" r="10" fill="#535e9b"/><circle cx="37" cy="38" r="5" fill="#a4cfff"/><rect x="58" y="25" width="10" height="5" rx="2.5" fill="#fff3cd"/></g><path d="M65 2q0 8 8 9-8 0-8 9-1-9-9-9 8-1 9-9" fill="#ffb541"/>',
+ '<g transform="rotate(-15 40 40)"><rect x="9" y="13" width="57" height="37" rx="6" fill="#f9b358"/><path d="M9 21h57v8H9" fill="#c27b47"/></g><g transform="rotate(9 40 40)"><rect x="11" y="26" width="62" height="40" rx="7" fill="#388b92"/><rect x="11" y="23" width="62" height="40" rx="7" fill="#4dc0b5"/><rect x="18" y="32" width="13" height="10" rx="2" fill="#ffeaa1"/><path d="M19 53h6m5 0h6m5 0h6" stroke="#e4ffed" stroke-width="3" stroke-linecap="round"/><circle cx="57" cy="34" r="6" fill="#fff4bd"/><circle cx="64" cy="34" r="6" fill="#ff9d79" opacity=".94"/></g>',
+ '<path d="M8 36a30 24 0 1 1 14 20L8 63l5-13Z" fill="#9181ed"/><path d="M23 36h.1m14 0h.1m14 0h.1" stroke="#fff" stroke-linecap="round" stroke-width="7"/>',
+ '<circle cx="40" cy="40" r="31" fill="#f79a64"/><circle cx="40" cy="40" r="25" fill="#fff8e9"/><path d="M40 22v19l12 6" stroke="#5d5784" stroke-width="5" fill="none" stroke-linecap="round"/>',
+ '<path d="M40 68C-26 24 26-6 40 23 55-6 106 24 40 68" fill="#ff8479"/>',
+ '<path fill="#78a6eb" d="M5 16q20-5 35 6 15-11 35-6v48q-19-4-35 5-16-9-35-5Z"/><path fill="#ffefbf" d="M10 12q15-5 30 6 15-11 30-6v46q-14-5-30 4-16-9-30-4Z"/><path d="M40 18v45" stroke="#ebbe81" stroke-width="3"/>',
+ '<path d="M16 10h48l-8 60H24Z" fill="#a9d9ff"/><path d="M24 34q7-6 16 0t16 0l-5 30H29Z" fill="#69b1ee"/>'
+];
+let category=0;
+function renderPhrases(){
+ const tabs=byId('categories');
+ if(!tabs.childElementCount)phrases.forEach(([title],idx)=>{
+  const b=node('button','',title);
+  b.onclick=()=>{category=idx;renderPhrases()};tabs.append(b);
+ });
+ Array.from(tabs.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===category)));
+ byId('phrases').replaceChildren(...phrases[category][1].map(([original,translation,art])=>{
+   const entry={original,translation,from:'ja',to:'en',sourceChoice:'auto',at:Date.now(),id:newId()};
+   const box=node('article','phrase'),open=node('button'),en=node('span','',translation);
+   open.append(node('b','',original),en);en.lang='en';
+   open.onclick=()=>{openEntry(entry);pendingHistory=entry;flushHistory()};
+   const pic=node('span','art');
+   pic.innerHTML='<svg aria-hidden="true" viewBox="0 0 80 80">'+spots[art]+'</svg>';
+   const save=control('icon-button','bookmark',hasCard(entry)?'カードに保存済み':original+' を保存',()=>addCard(entry),true);
+   save.disabled=hasCard(entry);box.append(open,pic,save);return box;
+ }));
+}
+function chosenCards(){
+ return findEntries(data.cards,byId('card-search').value).filter(c=>!byId('unlearned').checked || !c.learned);
+}
+function setLearned(entry,learned){
+ return updateData(prev=>({...prev,cards:prev.cards.map(c=>c.id===entry.id?{...c,learned}:c)}));
+}
+function editCard(entry){
+ editing=entry;
+ byId('card-form').reset();
+ byId('dialog-title').textContent=entry?'カードを編集':'カードを作る';
+ const to=entry?.to || target.value;
+ setLanguage(byId('card-source-lang'),entry?.from || result?.from || (source.value!=='auto'?source.value:to==='ja'?'en':'ja'));
+ setLanguage(byId('card-target-lang'),to);
+ byId('card-source-text').value=entry?.original||'';
+ byId('card-target-text').value=entry?.translation||'';
+ byId('card-message').textContent='';
+ dialog.showModal();byId('card-source-text').focus();
+}
+on('manual-card',()=>editCard(null));
+byId('unlearned').onchange=renderCardList;
+on('practice',()=>{
+ const deck=chosenCards();
+ if(!deck.length)return;
+ const review=byId('review'),round=byId('round');
+ let n=0,again=[];
+ function shuffle(){
+  for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
+ }
+ function display(){
+  if(n===deck.length){
+   round.replaceChildren(node('h3','','復習が終わりました'),node('p','',deck.length+'枚中 '+(n-again.length)+'枚を覚えました。'));
+   const actions=node('div','row');actions.style.marginTop='18px';
+   if(again.length) actions.append(control('button','flip','残りの'+again.length+'枚を復習',()=>{
+    deck.splice(0,deck.length,...again);again=[];n=0;shuffle();display();
+   }));
+   actions.append(control('button primary','check','完了',()=>review.close()));round.append(actions);return;
+  }
+  const entry=deck[n];flipped.delete(entry.id);
+  const face=studyCard(entry);
+  face.querySelectorAll('.study-head button').forEach(b=>b.remove());
+  const actions=node('div','row');
+  const choose=learned=>{
+   if(!setLearned(entry,learned))return;
+   flipped.delete(entry.id);if(!learned)again.push(entry);n++;display();
+  };
+  actions.append(control('button','flip','もう一度',()=>choose(false)),control('button primary','check','覚えた',()=>choose(true)));
+  round.replaceChildren(node('p','',(n+1)+' / '+deck.length+' 枚'),face,actions);
+  review.scrollTop=0;
+ }
+ shuffle();display();review.showModal();
+});
+function applyTheme(){
+ document.documentElement.classList.toggle('dark',prefs.dark);
+ const toggle=byId('theme');
+ setIcon(toggle.firstElementChild,prefs.dark?'sun':'moon');
+ toggle.title=prefs.dark?'ライトモード':'ダークモード';toggle.setAttribute('aria-label',toggle.title);
+ document.querySelector('meta[name=theme-color]').content=prefs.dark?'#202136':'#ffffff';
+}
+on('theme',()=>{prefs.dark=!prefs.dark;applyTheme();savePrefs()});
+for(const [id,key] of [['remember','remember'],['backup','backup'],['auto-pair','pair']]){
+ const field=byId(id);field.checked=!!prefs[key];
+ field.onchange=()=>{
+  prefs[key]=field.checked;savePrefs();
+  if(key==='remember'&&!prefs.remember)pendingHistory=null;
+  if(key==='pair'){overrideDirection=false;if(input.value)queueTranslation(0)}
+ };
+}
+byId('rate').value=prefs.rate;
+byId('rate').onchange=e=>{prefs.rate=e.target.value;savePrefs()};
+for(const id of ['prefs','privacy'])on(id,()=>byId('options').showModal());
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+on('wipe',()=>{
+ if(confirm('翻訳履歴をすべて削除しますか？ 保存カードは残ります。')){
+  clearTimeout(historyTimer);pendingHistory=null;translationCache.clear();
+  if(updateData(prev=>({...prev,history:[]})))notify('履歴を削除しました');
+ }
+});
+on('export',()=>{
+ flushHistory();
+ const url=URL.createObjectURL(new Blob([JSON.stringify({version:2,...data})],{type:'application/json'}));
+ const a=node('a');a.href=url;a.download='honyakun-'+new Date().toISOString().slice(0,10)+'.json';
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+});
+on('import',()=>byId('file').click());
+byId('file').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;e.target.value='';
+ try{
+  if(file.size>10*1024*1024)throw Error();
+  const parsed=JSON.parse(await file.text());
+  const validLang=code=>typeof code==='string' && /^[a-z]{2,4}(-[a-z0-9]{2,8}){0,2}$/i.test(code);
+  const read=items=>items.map(v=>{
+   if(!['original','translation'].every(k=>typeof v[k]==='string'&&v[k].trim()&&v[k].length<=12000) || !validLang(v.to)||!validLang(v.from||'auto'))throw Error();
+   return {original:v.original,translation:v.translation,from:v.from||'auto',to:v.to,sourceChoice:validLang(v.sourceChoice)?v.sourceChoice:v.from||'auto',id:newId(),at:Number.isFinite(v.at)&&Math.abs(v.at)<8.64e15?v.at:Date.now(),learned:v.learned===true};
+  });
+  const history=read(parsed.history),cards=read(parsed.cards);
+  if(!confirm('履歴 '+history.length+' 件、カード '+cards.length+' 枚を読み込みますか？ 同じ内容は重複させません。'))return;
+  const merge=(existing,incoming)=>{
+   const index=new Map();
+   for(const v of [...existing,...incoming]){
+    const key=JSON.stringify([v.from,v.to,v.original,v.translation]);
+    if(!index.has(key))index.set(key,v);
+   }
+   return [...index.values()].sort((a,b)=>b.at-a.at);
+  };
+  if(updateData(prev=>({cards:merge(prev.cards,cards),history:merge(prev.history,history)})))notify('読み込みました');
+ }catch{notify('ほんやくんから書き出した JSON ファイルを選んでください。')}
+};
+on('expand',()=>{
+ if(!result)return;
+ flushHistory();
+ byId('big-text').textContent=result.translation;byId('big-text').lang=result.to;
+ byId('large').showModal();
+});
+on('big-speak',()=>speak(byId('big-text').textContent,byId('big-text').lang));
+on('retry',()=>queueTranslation(0));
+on('paste',async()=>{
+ const version=revision;
+ try{
+  const value=await navigator.clipboard.readText();
+  if(composing||version!==revision)return;
+  if(value.length>3000){notify('3,000文字以内のテキストを貼り付けてください');return}
+  if(!value){notify('クリップボードにテキストがありません');return}
+  flushHistory();input.value=value;overrideDirection=false;queueTranslation(0);
+ }catch{input.focus();notify('入力欄から直接貼り付けてください')}
+});
+const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+let listening=null;
+byId('mic').hidden=!Recognition;
+on('mic',()=>{
+ if(listening){listening.stop();return}
+ if(composing || !Recognition)return;
+ const session=new Recognition(),version=revision;
+ session.lang=source.value==='auto'?(target.value==='ja'?'en-US':'ja-JP'):source.value;
+ const reset=()=>{if(listening!==session)return;listening=null;byId('mic').classList.remove('active');byId('mic').setAttribute('aria-pressed','false')};
+ session.onresult=e=>{
+   if(composing || revision!==version || listening!==session)return;
+   const transcript=e.results[0][0].transcript;
+   if(transcript.length>3000){notify('音声が長すぎます');return}
+   flushHistory();input.value=transcript;queueTranslation(0);
+ };
+ session.onend=reset;
+ session.onerror=e=>{if(e.error!=='aborted')notify('音声を認識できませんでした。マイクの許可や言語を確認してください。');reset()};
+ try{listening=session;session.start();byId('mic').classList.add('active');byId('mic').setAttribute('aria-pressed','true');notify(languageName(session.lang.split('-')[0])+'で話してください')}
+ catch{reset();notify('この環境では音声入力を使えません')}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){listening?.abort();flushHistory()}});
+document.querySelectorAll("[data-icon]").forEach(element=>setIcon(element,element.dataset.icon));
+applyTheme();
+fillLanguages(source,true,languages[prefs.from]?prefs.from:'auto');
+fillLanguages(target,false,languages[prefs.to]?prefs.to:'en');
+fillLanguages(byId("card-source-lang"),true,"ja");
+fillLanguages(byId("card-target-lang"),false,"en");
+
+input.addEventListener("compositionstart", () => {
+  composing = true;
+  invalidateTranslation();
+  updateTranslation();
+});
+input.addEventListener("compositionend", () => {
+  composing = false;
+  queueTranslation();
+});
+input.addEventListener("input", (event) => {
+  if (event.isComposing || composing) {if(!composing)invalidateTranslation();return;}
+  queueTranslation();
+});
+source.addEventListener("change", () => updateLanguage(source));
+target.addEventListener("change", () => updateLanguage(target));
+input.addEventListener('paste',e=>{
+ const text=e.clipboardData?.getData('text/plain');
+ if(text && input.value.length-(input.selectionEnd-input.selectionStart)+text.length>limit){
+   e.preventDefault();notify('3,000文字を超えるため貼り付けできません。文章を分けてください。');
+ }
+});
+byId("clear-text").addEventListener("click", () => {
+  flushHistory();
+  input.value = "";
+  queueTranslation();
+  input.focus();
+});
+byId("swap").addEventListener("click", swapLanguages);
+byId("speak-source").addEventListener("click", () => speak(input.value.trim(), result?.from || source.value));
+byId("speak-output").addEventListener("click", () => { if (result) speak(result.translation, result.to); });
+byId("copy-output").addEventListener("click", () => {
+  if (!result) return;
+  flushHistory();
+  copy(result.translation);
+});
+byId("save-output").addEventListener("click", () => {
+  if (!result) return;
+  flushHistory();
+  addCard(result);
+});
+for(const [id,render] of [['history-search',renderHistory],['card-search',renderCardList]]){
+  let t;
+  const search=()=>{clearTimeout(t);t=setTimeout(render,75)};
+  byId(id).oninput=e=>{if(!e.isComposing)search()};
+  byId(id).oncompositionend=search;
+}
+byId("close-dialog").addEventListener("click", () => dialog.close());
+byId("cancel-card").addEventListener("click", () => dialog.close());
+dialog.onclose=()=>{if(!byId('toast').hidden)document.body.append(byId('toast'))};
+byId("card-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const card = {
+    original: byId("card-source-text").value.trim(), translation: byId("card-target-text").value.trim(),
+    from: byId("card-source-lang").value, to: byId("card-target-lang").value
+  };
+  if (!card.original || !card.translation) {
+    byId("card-message").textContent = "原文と訳文を入力してください。";
+    return;
+  }
+  if (data.cards.some(c=>c.id!==editing?.id && sameCard(c,card))) {
+    byId("card-message").textContent = "同じカードが保存されています。";
+    return;
+  }
+  if (editing ? updateData(prev=>({...prev,cards:prev.cards.map(c=>c.id===editing.id?{...c,...card,sourceChoice:card.from}:c)})) : addCard(card)) {
+    byId("card-search").value = "";
+    renderCardList();
+    dialog.close();
+  } else {
+    byId("card-message").textContent = "このブラウザに保存できませんでした。";
+  }
+});
+window.addEventListener("hashchange", () => {
+  flushHistory();
+  showPage();
+  window.scrollTo(0, 0);
+});
+window.addEventListener("online", () => {
+  if (!result && input.value.trim()) queueTranslation(0);
+});
+window.addEventListener("pagehide", flushHistory);
+window.addEventListener("storage", (event) => {
+  if (event.key === storageKey || event.key === null) {
+    data = readData();
+    renderCollections();
+  }
+});
+showPage();
+updateInputControls();
+updateTranslation();

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f7fb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="description" content="翻訳した言葉を履歴とカードにまとめる翻訳アプリ。">
+  <title>ほんやくん</title>
+  <link rel="preconnect" href="https://translate.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://api.mymemory.translated.net" crossorigin>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2048%22%20fill%3D%22none%22%3E%3Cpath%20fill%3D%22%236952eb%22%20d%3D%22M3%2021C3%2010%2011%204%2024%204s21%206%2021%2017v3c0%2011-9%2017-21%2017-3%200-6%200-9-1L7%2044q-2%201-2-2l2-9q-4-4-4-12%22%2F%3E%3Cg%20fill%3D%22white%22%3E%3Crect%20x%3D%2214%22%20y%3D%2216%22%20width%3D%224.6%22%20height%3D%229%22%20rx%3D%222.3%22%2F%3E%3Crect%20x%3D%2229.4%22%20y%3D%2216%22%20width%3D%224.6%22%20height%3D%229%22%20rx%3D%222.3%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M20%2028q4%204.2%208%200%22%20stroke%3D%22white%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E">
+  <link rel="apple-touch-icon" href="./icon.png">
+  <link rel="manifest" href="./app.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./app.js"></script>
+</head>
+<body>
+<header><div class="bar">
+<a href="#translate" class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none"><path fill="#6952eb" d="M3 21C3 10 11 4 24 4s21 6 21 17v3c0 11-9 17-21 17-3 0-6 0-9-1L7 44q-2 1-2-2l2-9q-4-4-4-12"/><g fill="white"><rect x="14" y="16" width="4.6" height="9" rx="2.3"/><rect x="29.4" y="16" width="4.6" height="9" rx="2.3"/></g><path d="M20 28q4 4.2 8 0" stroke="white" stroke-width="2.6" stroke-linecap="round"/></svg>ほんやくん</a>
+<nav aria-label="メインメニュー">
+<a href="#translate" data-page="translate"><span data-icon="languages"></span>翻訳</a>
+<a href="#history" data-page="history"><span data-icon="history"></span>履歴</a>
+<a href="#cards" data-page="cards"><span data-icon="cards"></span>保存カード</a>
+</nav>
+<div class="tools"><button type="button" id="theme" class="icon-button" aria-label="ダークモード" title="ダークモード" ><span data-icon="moon"></span></button><button type="button" id="prefs" class="icon-button" aria-label="設定" title="設定" ><span data-icon="settings"></span></button></div>
+</div></header>
+<main>
+<section id="translate-page" class="page" aria-label="翻訳">
+<div class="translator" id="translate-title">
+<div class="langs"><div class="lang source"><span data-icon="globe"></span><span id="source-name"></span><span data-icon="chevron"></span><select id="source-language" aria-label="翻訳元"></select></div><button type="button" id="swap" class="icon-button" aria-label="言語を入れ替え" title="言語を入れ替え" ><span data-icon="swap"></span></button><div class="lang target"><span id="target-name"></span><span data-icon="chevron"></span><select id="target-language" aria-label="翻訳先"></select></div></div>
+<div class="panes">
+<div class="pane input">
+<textarea id="source-text" translate="no" dir="auto" aria-label="原文" placeholder="翻訳するテキストを入力" rows="4" maxlength="3000" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+<button type="button" id="clear-text" class="icon-button" aria-label="入力をクリア" title="入力をクリア" hidden><span data-icon="x"></span></button>
+<div class="panel-bottom"><button type="button" id="mic" class="icon-button" aria-label="音声入力" title="音声入力" ><span data-icon="mic"></span></button><button type="button" id="speak-source" class="icon-button" aria-label="原文を読み上げ" title="原文を読み上げ" ><span data-icon="volume"></span></button><button type="button" id="paste" class="button" aria-label="貼り付け" title="貼り付け" ><span data-icon="paste"></span><span>貼り付け</span></button><span id="character-count">0 / 3,000</span></div></div>
+<div class="pane output" id="output-panel" aria-busy="false">
+<svg class="mascot" viewBox="0 0 260 178" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="purple" x2=".2" y2="1"><stop stop-color="#a598ff"/><stop offset=".68" stop-color="#7658ef"/><stop offset="1" stop-color="#5942ca"/></linearGradient>
+<radialGradient id="body" cx=".46" cy=".26" r=".77"><stop offset=".49" stop-color="white"/><stop offset=".82" stop-color="#f2efff"/><stop offset="1" stop-color="#d9d3fa"/></radialGradient>
+<linearGradient id="ear" x2=".85" y2=".4"><stop stop-color="#b4a4ff"/><stop offset="1" stop-color="#8871fa"/></linearGradient>
+</defs>
+<ellipse cx="138" cy="159" rx="76" ry="7" fill="#9380dc" opacity=".18"/>
+<g transform="translate(10 37) rotate(-12 27 22)"><path fill="#b5a7ff" d="M0 20Q0 0 25 0h6q25 0 25 20v3q0 10-9 16l2 11-13-7H25Q0 43 0 23Z"/><text x="28" y="31" fill="white" text-anchor="middle" font-size="25" font-weight="800">あ</text></g>
+<g transform="translate(192 10) rotate(11 25 22)"><path fill="url(#purple)" d="M0 21Q0 0 26 0h3q26 0 26 21v3q0 20-26 20h-9L7 51l2-11q-9-6-9-16Z"/><text x="27" y="32" fill="white" text-anchor="middle" font-size="28" font-family="Arial" font-weight="bold">A</text></g>
+<path fill="#fbb955" d="M86 7q1 9 9 10-8 1-9 10-2-9-10-10 8-1 10-10M225 101q1 8 9 9-8 1-9 10-2-9-9-10 7-1 9-9"/>
+<path fill="#ac96ff" d="M44 115q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9"/><circle cx="242" cy="81" r="3" fill="#d3caff"/><circle cx="61" cy="105" r="3" fill="#cbbeff"/>
+<g transform="rotate(-7 137 100)">
+<path d="M80 96Q81 28 138 28T197 97" fill="none" stroke="#6852cd" stroke-width="12"/><path d="M80 93Q81 25 138 25T197 94" fill="none" stroke="url(#ear)" stroke-width="8"/>
+<path d="M79 111Q76 44 136 44q57 0 61 66 4 48-56 48-63 1-62-47" fill="url(#body)" stroke="#d5cdf6" stroke-width="1.4"/>
+<g fill="#342755"><ellipse cx="115" cy="101" rx="5" ry="7"/><ellipse cx="156" cy="101" rx="5" ry="7"/><path d="M128 111Q136 114 144 111q-1 13-8 13t-8-13"/></g>
+<path d="M131 120q5-5 10 0-5 7-10 0" fill="#ff99af"/><g fill="#ffb8cb"><ellipse cx="103" cy="115" rx="8" ry="4"/><ellipse cx="168" cy="115" rx="8" ry="4"/></g>
+<g fill="url(#purple)" stroke="#6851d5" stroke-width="1.4"><rect x="72" y="82" width="20" height="44" rx="10"/><rect x="182" y="82" width="22" height="44" rx="10"/></g>
+<g fill="url(#ear)"><rect x="67" y="88" width="15" height="31" rx="7"/><rect x="194" y="88" width="15" height="31" rx="7"/></g>
+<path d="M200 115q-2 23-37 23" fill="none" stroke="#6950c5" stroke-width="4" stroke-linecap="round"/><rect x="150" y="133" width="19" height="10" rx="5" fill="#49378b"/>
+</g>
+<g fill="url(#body)" stroke="#d9d4f7" stroke-width="1.2"><ellipse cx="106" cy="152" rx="16" ry="10" transform="rotate(-20 106 152)"/><ellipse cx="171" cy="152" rx="16" ry="10" transform="rotate(20 171 152)"/></g></svg>
+<div id="output-text" translate="no" dir="auto" aria-live="polite">翻訳結果</div>
+<div class="status"><span id="detected-language"></span><span id="form-message" role="status"></span><button type="button" id="retry" hidden>再試行</button></div>
+<div class="panel-bottom"><button type="button" id="speak-output" class="icon-button" aria-label="訳文を読み上げ" title="訳文を読み上げ" ><span data-icon="volume"></span></button><button type="button" id="copy-output" class="icon-button" aria-label="訳文をコピー" title="訳文をコピー" ><span data-icon="copy"></span></button><button type="button" id="expand" class="icon-button" aria-label="訳文を大きく表示" title="訳文を大きく表示" ><span data-icon="expand"></span></button><button type="button" id="save-output" class="button primary" aria-label="カードに追加" title="カードに追加" disabled><span data-icon="plus"></span><span>カードに追加</span></button></div>
+</div></div></div>
+<section class="block"><div class="section-bar"><h2><span data-icon="book"></span>フレーズ集</h2><div id="categories" role="group" aria-label="カテゴリー"></div></div><div id="phrases"></div></section>
+<section class="block"><div class="section-bar"><h2><span data-icon="history"></span>最近の履歴</h2><a href="#history">すべて見る</a></div><div id="recent-history"></div></section>
+<p class="note">オンライン翻訳では原文を Google に送信し、応答が遅い場合などは MyMemory も利用します。<button type="button" id="privacy">設定</button></p>
+</section>
+<section id="history-page" class="page" aria-labelledby="history-title" hidden>
+      <div class="page-heading listing-heading">
+        <div><h1 id="history-title">翻訳履歴</h1><p>原文や訳文を押すと、翻訳画面で開けます。</p></div>
+        <label class="search"><span data-icon="search"></span><input type="search" id="history-search" placeholder="履歴を検索" aria-label="履歴を検索"></label>
+      </div>
+      <div id="history-list" class="entries"></div>
+    </section>
+
+    <section id="cards-page" class="page" aria-labelledby="cards-title" hidden>
+      <div class="page-heading listing-heading">
+        <div><h1 id="cards-title">保存カード</h1><p>タップで表裏を切り替えられます。</p></div>
+        <div class="row"><button type="button" id="practice" class="button" aria-label="復習する" title="復習する" ><span data-icon="flip"></span><span>復習する</span></button><button type="button" class="button primary" id="manual-card"><span data-icon="plus"></span>カードを作る</button></div>
+      </div>
+      <div class="cards-toolbar">
+        <label class="row"><input type="checkbox" id="unlearned">未習得のみ</label><span id="card-count" aria-live="polite"></span>
+        <label class="search"><span data-icon="search"></span><input type="search" id="card-search" placeholder="カードを検索" aria-label="カードを検索"></label>
+      </div>
+      <div id="card-list" class="card-grid"></div>
+    </section>
+  </main>
+
+  <dialog id="card-dialog" aria-labelledby="dialog-title">
+    <form id="card-form">
+      <div class="dialog-heading">
+        <h2 id="dialog-title">カードを作る</h2>
+        <button type="button" class="icon-button" id="close-dialog" title="閉じる" aria-label="閉じる"><span data-icon="x"></span></button>
+      </div>
+      <div class="dialog-fields">
+        <label>原文の言語<select id="card-source-lang"></select></label>
+        <label>訳文の言語<select id="card-target-lang"></select></label>
+        <label class="wide">原文<textarea id="card-source-text" required maxlength="10000" rows="2" dir="auto"></textarea></label>
+        <label class="wide">訳文<textarea id="card-target-text" required maxlength="10000" rows="2" dir="auto"></textarea></label>
+      </div>
+      <div class="dialog-footer"><button type="button" class="button secondary" id="cancel-card">キャンセル</button><button type="submit" class="button primary">保存する</button></div>
+      <p class="form-message" id="card-message" aria-live="polite"></p>
+    </form>
+  </dialog>
+
+  <dialog id="options" aria-labelledby="options-title"><div class="dialog-heading"><h2 id="options-title">設定</h2><button type="button" id="options-close" class="icon-button" aria-label="閉じる" title="閉じる" data-close><span data-icon="x"></span></button></div>
+<label class="setting">履歴を自動で保存<input id="remember" type="checkbox"></label>
+<label class="setting">日英の翻訳方向を自動で切り替える<input id="auto-pair" type="checkbox"></label>
+<p>自動検出で英語を入力すると日本語に、日本語を入力すると英語に訳します。翻訳先が日英以外の場合は固定です。</p>
+<label class="setting">予備の翻訳サービスを使う<input id="backup" type="checkbox"></label>
+<p>Google の応答が遅いときや失敗時に、原文を MyMemory にも送信します。機密情報の入力はお控えください。</p>
+<label class="setting">読み上げ速度<select id="rate"><option value=".65">ゆっくり</option><option value=".85">少しゆっくり</option><option value="1">標準</option><option value="1.2">速め</option></select></label>
+<h3>履歴とカード</h3><p>このブラウザ内に保存します。別の端末に移すときは書き出したファイルを読み込んでください。</p>
+<div class="row"><button type="button" id="export" class="button" aria-label="書き出す" title="書き出す" ><span data-icon="download"></span><span>書き出す</span></button><button type="button" id="import" class="button" aria-label="読み込む" title="読み込む" ><span data-icon="upload"></span><span>読み込む</span></button><input hidden type="file" id="file" accept="application/json,.json"></div>
+<button id="wipe" type="button">履歴をすべて削除</button></dialog><dialog id="large" aria-labelledby="large-title"><div class="dialog-heading"><h2 id="large-title">訳文</h2><button type="button" id="large-close" class="icon-button" aria-label="閉じる" title="閉じる" data-close><span data-icon="x"></span></button></div><div id="big-text" dir="auto" translate="no"></div><button type="button" id="big-speak" class="button" aria-label="読み上げ" title="読み上げ" ><span data-icon="volume"></span><span>読み上げ</span></button></dialog><dialog id="review" aria-labelledby="review-title"><div class="dialog-heading"><h2 id="review-title">カードの復習</h2><button type="button" id="review-close" class="icon-button" aria-label="閉じる" title="閉じる" data-close><span data-icon="x"></span></button></div><div id="round"></div></dialog><div class="toast" id="toast" role="status" hidden></div>
+<script>if ("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("./sw.js").catch(()=>{});</script>
+</body>
+</html>
