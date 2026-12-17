@@ -1,6 +1,8 @@
 "use strict";
 
 const paths = {
+  share:'<path d="M12 15V2m-5 5 5-5 5 5M6 10H4v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V10h-2"/>',
+  pause:'<path d="M9 6v12M15 6v12" stroke-width="3"/>',
   circle:'<circle cx="12" cy="12" r="8.5"/>',
   moon: '<path d="M21 13A9 9 0 1 1 11 3a7.5 7.5 0 0 0 10 10Z"/>',
   sun: '<path d="M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
@@ -67,16 +69,28 @@ const dialog = byId("card-dialog");
 const flipped = new Set();
 const translationCache = new Map();
 const textEncoder = new TextEncoder();
-const autoDelay = 150;
+const autoDelay = 145;
 const optKey = 'honyakun.pages.prefs.v2';
-let prefs = {remember:true, backup:true, pair:true, rate:'1', dark:false, from:'auto', to:'en'};
+let prefs = {remember:true, pair:true, rate:'1', dark:false, from:'auto', to:'en'};
 try { Object.assign(prefs,JSON.parse(localStorage.getItem(optKey))); } catch {}
 function savePrefs(){try{localStorage.setItem(optKey,JSON.stringify(prefs))}catch{notify('設定を保存できませんでした')}}
 let overrideDirection = false, editing = null, revision = 0;
 const on=(id,fn)=>byId(id).addEventListener('click',fn);
 
 
-const timeout = 8000;
+const timeout = 9500;
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+function animate(el,frames,ms=270,easing='cubic-bezier(.2,.8,.25,1)'){
+  if(!el || !el.animate || !el.getAnimations || motion.matches) return;
+  el.getAnimations().filter(a=>a.id==='pulse').forEach(a=>a.cancel());
+  el.animate(frames,{id:'pulse',duration:ms,easing});
+}
+function pop(el){
+  animate(el,[{transform:'scale(.93)'},{transform:'scale(1.045)',offset:.48},{transform:'scale(1)'}],360);
+}
+function enter(el){
+  animate(el,[{opacity:0,transform:'translateY(7px)'},{opacity:1,transform:'none'}],240);
+}
 let data = readData();
 let result = null;
 let previousResult = null;
@@ -144,6 +158,7 @@ function updateData(change) {
   }
   data = updated;
   renderCollections();
+  if(byId('translate-page').hidden)updateSaveButton();
   return true;
 }
 
@@ -151,6 +166,7 @@ function notify(text) {
   const toast = byId("toast");
   (document.querySelector('dialog[open]') || document.body).append(toast);
   toast.hidden = false;
+  animate(toast,[{opacity:0,translate:"0 8px"},{opacity:1,translate:"0 0"}]);
   toast.textContent = text;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toast.hidden = true; document.body.append(toast); }, 3800);
@@ -197,6 +213,7 @@ function sameCard(first, second) {
 }
 
 function hasCard(entry) {
+  if(!entry)return false;
   return data.cards.some((card) => sameCard(card, entry));
 }
 
@@ -206,7 +223,11 @@ function addCard(entry) {
   const success = updateData((previous) => ({
     ...previous, cards: previous.cards.some((item) => sameCard(item, card)) ? previous.cards : [card, ...previous.cards]
   }));
-  if (success) notify("カードに保存しました");
+  if (success) {
+    notify("カードに保存しました");
+    pop(document.querySelector('[data-page="cards"] [data-icon]'));
+    if(sameCard(result,entry))pop(saveOutput);
+  }
   return success;
 }
 
@@ -237,7 +258,15 @@ function updateInputControls() {
 function labels(){
   for(const [id,code] of [['source-name',source.value],['target-name',target.value]]){
     const name=languageName(code);
-    if(byId(id).textContent!==name)byId(id).textContent=name;
+    const el=byId(id);
+    if(el.textContent===name)continue;
+    el.textContent=name;
+    const badge=el.previousElementSibling;
+    badge.replaceChildren();
+    if(code==='auto') badge.append(icon('globe'));
+    else badge.textContent=code.split('-')[0].toUpperCase();
+    badge.dataset.code=code;
+    enter(el);
   }
 }
 function updateTranslation(){
@@ -255,8 +284,13 @@ function updateTranslation(){
   output.style.opacity=!result && visible?'.52':'1';
   message.textContent=translationError;
   byId('retry').hidden=!translationError;
-  detectedLanguage.textContent=currentRequest?'翻訳中…':result ?
-    [result.sourceChoice==='auto' && result.from ? languageName(result.from)+'を検出':'',result.engine==='MyMemory' ? 'MyMemory':''].filter(Boolean).join(' · '):'';
+  byId('retranslate').hidden=!result || result.engine==='google' || !result.id || result.preset===true;
+  detectedLanguage.textContent=currentRequest ? '翻訳中…' : result?.sourceChoice==='auto' && result.from ? languageName(result.from)+'を検出' : '';
+  outputPanel.classList.toggle('loading',!!currentRequest && !visible);
+  if(result && output.dataset.last!==result.id){
+    output.dataset.last=result.id;
+    animate(output,[{opacity:.55,transform:'translateY(3px)'},{opacity:1,transform:'none'}],175);
+  }
   labels();updateSaveButton();
 }
 function scheduleInputUpdate() {
@@ -332,15 +366,16 @@ function splitText(value, byteLimit) {
   while (rest.length) {
     let end = 0;
     let bytes = 0;
-    let boundary = 0;
+    let boundary = 0, sentence = 0;
     for (const character of rest) {
       const length = textEncoder.encode(character).length;
       if (bytes + length > byteLimit) break;
       bytes += length;
       end += character.length;
       if (/[\s。！？.!?]/u.test(character)) boundary = end;
+      if (/[。！？.!?\n]/u.test(character)) sentence = end;
     }
-    const cut = end < rest.length && boundary > end / 2 ? boundary : end;
+    const cut = end === rest.length ? end : sentence > end*.45 ? sentence : boundary > end/2 ? boundary : end;
     const part = rest.slice(0, cut);
     const leading = part.match(/^\s*/u)[0];
     const trailing = part.slice(leading.length).match(/\s*$/u)[0];
@@ -367,7 +402,8 @@ async function googleTranslate(text, sourceLanguage, targetLanguage, signal) {
     const translation = Array.isArray(segments) ? segments.map((segment) => segment?.[0] || "").join("") : "";
     if (!translation.trim()) throw new Error("Empty translation");
     if (!detected && sourceLanguage === "auto") detected = canonicalLanguage(payload[2]);
-    results.push(chunk.leading + translation.trim() + chunk.trailing);
+    const needSpace = results.length && !chunk.leading && !/\s$/.test(results[results.length-1]) && !/^(ja|zh|th|ko)/.test(targetLanguage);
+    results.push((needSpace?' ':'')+chunk.leading + translation.trim() + chunk.trailing);
   }
   return { translation: results.join(""), from: detected || (sourceLanguage === "auto" ? "" : sourceLanguage) };
 }
@@ -408,64 +444,13 @@ function guessSource(text, to) {
   return latinClues.find(([, clue]) => clue.test(text))?.[0] || "en";
 }
 
-function decodeTranslation(value) {
-  const container = document.createElement("template");
-  container.innerHTML = value.replace(/</g, "&lt;");
-  return container.content.textContent.trim();
-}
-
-async function myMemoryTranslate(text, sourceLanguage, to, signal) {
-  const from = sourceLanguage === "auto" ? guessSource(text, to) : sourceLanguage;
-  if (from === to) {
-    if (sourceLanguage !== "auto") return { translation: text, from };
-    throw new Error("Fallback needs a distinct source language");
-  }
-  const chunks = splitText(text, 490);
-  const translated = [];
-  for (let start = 0; start < chunks.length; start += 4) {
-    const batch = await Promise.all(chunks.slice(start, start + 4).map(async (chunk) => {
-      if (!chunk.text) return chunk.leading + chunk.trailing;
-      const parameters = new URLSearchParams({ q: chunk.text, langpair: from + "|" + to });
-      const payload = await fetchTranslation("https://api.mymemory.translated.net/get?" + parameters, signal);
-      const raw = payload.responseData?.translatedText;
-      if (Number(payload.responseStatus) !== 200 || payload.quotaFinished || !raw?.trim()) {
-        throw new Error("Fallback translation unavailable");
-      }
-      return chunk.leading + decodeTranslation(raw) + chunk.trailing;
-    }));
-    translated.push(...batch);
-  }
-  return { translation: translated.join(""), from };
-}
-
 async function requestTranslation(original, from, to, controller) {
-  // Give Google a brief head start and start the backup immediately on error.
-  // The deadline also resolves the UI if a service stops responding.
-  let startBackup;
-  const backupGate = new Promise((resolve) => { startBackup = resolve; });
-  const backupTimer = prefs.backup ? setTimeout(startBackup, original.length>450 ? 2400 : 850) : null;
-  let rejectOnAbort;
-  const cancelled = new Promise((_, reject) => { rejectOnAbort = reject; });
-  const abort = () => rejectOnAbort(new Error("Translation cancelled"));
-  const deadline = setTimeout(() => controller.abort(), timeout);
-  const { signal } = controller;
-  signal.addEventListener("abort", abort, { once: true });
-  const primary = googleTranslate(original, from, to, signal).catch((error) => {
-    startBackup();
-    throw error;
-  });
-  const backup = backupGate.then(() => {
-    if (!prefs.backup || signal.aborted) throw new Error("Translation cancelled");
-    return myMemoryTranslate(original, from, to, signal).then(r=>({...r,engine:'MyMemory'}));
-  });
+  const deadline = setTimeout(()=>controller.abort(),timeout);
   try {
-    return await Promise.race([Promise.any([primary, backup]), cancelled]);
+    const translated = await googleTranslate(original,from,to,controller.signal);
+    return {...translated,engine:'google'};
   } finally {
-    clearTimeout(backupTimer);
     clearTimeout(deadline);
-    signal.removeEventListener("abort", abort);
-    controller.abort();
-    startBackup();
   }
 }
 
@@ -489,12 +474,11 @@ function acceptTranslation(translated, original, sourceChoice, to) {
 
 async function translate(original, sourceChoice, to) {
   const key = JSON.stringify([original, sourceChoice, to]);
-  const stored = data.history.find(v=>v.original===original && v.to===to && (v.sourceChoice===sourceChoice || v.from===sourceChoice));
-  const preset = phrases.flatMap(p=>p[1]).find(([ja,en])=>
-    (original===ja && to==='en' && ['ja','auto'].includes(sourceChoice)) ||
-    (original===en && to==='ja' && ['en','auto'].includes(sourceChoice)));
-  const cached = translationCache.get(key) || (stored && {translation:stored.translation,from:stored.from,engine:stored.engine}) ||
-    (preset && {translation:to==='ja'?preset[0]:preset[1],from:to==='ja'?'en':'ja'});
+  // Old history and imported cards are for viewing only. Only verified Google results can skip a request.
+  const stored = data.history.find(v=>v.engine==='google' && v.original===original && v.to===to &&
+    (v.sourceChoice===sourceChoice || v.from===sourceChoice));
+  const cached = translationCache.get(key) || (stored && {translation:stored.translation,from:stored.from,engine:'google'});
+
   if (cached) {
     acceptTranslation(cached, original, sourceChoice, to);
     updateTranslation();
@@ -524,9 +508,10 @@ async function translate(original, sourceChoice, to) {
 }
 
 function swapLanguages() {
-  const oldSource = source.value === "auto" ? (result?.from || (target.value==="ja"?"en":"ja")) : source.value;
+  const oldSource = source.value === "auto" ? (result?.from && result.from!==target.value ? result.from : (target.value==="ja"?"en":"ja")) : source.value;
   if (!oldSource || composing) return;
   const previous = result;
+  animate(swap.firstElementChild,[{transform:'rotate(0)'},{transform:'rotate(180deg)'}],380);
   if(previous?.translation.length>limit){notify('3,000文字を超える訳文は入れ替えできません');return}
   flushHistory();
   setLanguage(source, target.value);
@@ -541,25 +526,41 @@ function swapLanguages() {
 async function copy(text) {
   try {
     await navigator.clipboard.writeText(text);
+    pop(copyOutput);
     notify("訳文をコピーしました");
   } catch {
     notify("コピーできませんでした。訳文を選択してコピーしてください。");
   }
 }
 
-function speak(text, language) {
+function speak(text, language, trigger) {
   if (!text || !("speechSynthesis" in window)) return;
-  if(speechSynthesis.speaking){speechSynthesis.cancel();if(speak.last===text)return}
-  speak.last=text;
+  if(speak.active){
+    const last=speak.active.text;
+    speak.reset();
+    speechSynthesis.cancel();
+    if(last===text)return;
+  }
   const speech = new SpeechSynthesisUtterance(text);
+  const button=trigger || document.activeElement;
+  const symbol=button?.querySelector('[data-icon=volume]');
+  speak.active=speech;
+  const reset=()=>{
+    if(speak.active!==speech)return;
+    speak.active=null;
+    if(symbol){setIcon(symbol,'volume');button.classList.remove('playing')}
+  };
+  speak.reset=reset;
+  if(symbol){setIcon(symbol,'pause');button.classList.add('playing')}
+  speech.onend=reset;
   if (language && language !== "auto") speech.lang = language;
   speech.rate=Number(prefs.rate)||1;
   if (language==='auto') speech.lang=guessSource(text,target.value);
   speech.onerror = ({ error }) => {
+    reset();
     if (error !== "canceled" && error !== "interrupted") notify("読み上げを利用できませんでした。");
   };
-  speechSynthesis.cancel();
-  speechSynthesis.speak(speech);
+  try{speechSynthesis.speak(speech)}catch{reset();notify("読み上げを利用できませんでした。")}
 }
 
 function openEntry(entry) {
@@ -571,6 +572,7 @@ function openEntry(entry) {
   setLanguage(target, entry.to);
   input.value = entry.original;
   result = entry;overrideDirection=false;
+  input.scrollTop=0;
   updateInputControls();
   updateTranslation();
   location.hash = "translate";
@@ -592,6 +594,11 @@ function showPage() {
     else link.removeAttribute("aria-current");
   });
   renderCollections();
+  const targetPage=byId(page+'-page');
+  if(showPage.last)enter(targetPage);
+  showPage.last=page;
+  document.querySelector('nav').style.setProperty('--pos', ['translate','history','cards'].indexOf(page));
+  if(page==='translate')requestAnimationFrame(updatePager);
 }
 
 function findEntries(entries, query) {
@@ -618,7 +625,8 @@ function renderOverview() {
   if (!data.history.length) recent.append(node("p", "summary-empty", "翻訳すると、ここに履歴が表示されます。"));
   else data.history.slice(0, 3).forEach((entry) => recent.append(summaryRow(entry, () => openEntry(entry))));
 
-  renderPhrases();
+  if(!byId('phrases').childElementCount)renderPhrases();
+  else syncBookmarks();
 }
 function emptyState(glyph, title, detail, linkText) {
   const empty = node("div", "empty-state");
@@ -710,7 +718,7 @@ function studyCard(entry) {
   const flip = control("flip-button", "flip", "訳文を見る", toggleFace);
   const audio = control("icon-button", "volume", "表示中の言葉を読み上げ", () => {
     const isBack = flipped.has(entry.id);
-    speak(isBack ? entry.translation : entry.original, isBack ? entry.to : entry.from);
+    speak(isBack ? entry.translation : entry.original, isBack ? entry.to : entry.from,audio);
   }, true);
   audio.disabled = !("speechSynthesis" in window);
   footer.append(flip, audio);
@@ -723,6 +731,8 @@ function studyCard(entry) {
     if (flipped.has(entry.id)) flipped.delete(entry.id);
     else flipped.add(entry.id);
     renderFace();
+    animate(visibleText,[{transform:'perspective(480px) rotateX(-70deg)',opacity:.12},{transform:'perspective(480px) rotateX(0deg)',opacity:1}],300);
+    animate(card,[{scale:'0.977'},{scale:'1'}],300);
   }
 
   function renderFace() {
@@ -761,22 +771,50 @@ function renderCollections() {
 
 // Short, reviewed phrases also work without a network request.
 const phrases=[
- ['旅行',[
-  ['駅はどこですか？','Where is the station?',0],
-  ['写真を撮ってもらえますか？','Could you take a photo of me?',1],
-  ['カードは使えますか？','Can I pay by card?',2]]],
- ['日常',[
-  ['もう一度言ってください。','Could you say that again?',3],
-  ['ちょっと待ってください。','Just a moment, please.',4],
-  ['手伝ってくれてありがとう。','Thanks for helping me.',5]]],
- ['学校',[
-  ['質問してもいいですか？','Can I ask a question?',3],
-  ['何時に始まりますか？','What time does it start?',4],
-  ['一緒に勉強しよう。',"Let’s study together.",6]]],
- ['食事',[
-  ['おすすめは何ですか？','What do you recommend?',3],
-  ['お水をいただけますか？','Could I have some water?',7],
-  ['お会計をお願いします。','Could we get the bill, please?',2]]]
+  ['旅行',[
+    ["駅はどこですか？","Where is the station?",0],
+    ["写真を撮ってもらえますか？","Could you take a photo of me?",1],
+    ["カードは使えますか？","Can I pay by card?",2],
+    ["この電車で合っていますか？","Is this the right train?",0],
+    ["チェックインをお願いします。","I’d like to check in.",2],
+    ["次のバスは何時ですか？","When is the next bus?",4],
+    ["ここで降ります。","I’m getting off here.",0],
+    ["荷物を預けられますか？","Can I leave my bags here?",3],
+    ["一緒に写真を撮ろう！","Let’s take a photo together!",1]
+  ]],
+  ['日常',[
+    ["もう一度言ってください。","Could you say that again?",3],
+    ["ちょっと待ってください。","Just a moment, please.",4],
+    ["手伝ってくれてありがとう。","Thanks for helping me.",5],
+    ["ゆっくり話してもらえますか？","Could you speak more slowly?",3],
+    ["また明日ね！","See you tomorrow!",4],
+    ["会えてうれしいです。","It’s nice to meet you.",5],
+    ["今向かっています。","I’m on my way.",0],
+    ["何て呼べばいい？","What should I call you?",3],
+    ["気にしないで。","Don’t worry about it.",5]
+  ]],
+  ['学校',[
+    ["質問してもいいですか？","Can I ask a question?",3],
+    ["何時に始まりますか？","What time does it start?",4],
+    ["一緒に勉強しよう。","Let’s study together.",6],
+    ["何ページですか？","What page are we on?",6],
+    ["もう少し時間が必要です。","I need a little more time.",4],
+    ["ペアを組もう！","Let’s pair up!",5],
+    ["ここまでで質問はありますか？","Any questions so far?",3],
+    ["例を挙げてもらえますか？","Could you give an example?",6],
+    ["放課後は空いてる？","Are you free after school?",4]
+  ]],
+  ['食事',[
+    ["おすすめは何ですか？","What do you recommend?",3],
+    ["お水をいただけますか？","Could I have some water?",7],
+    ["お会計をお願いします。","Could we get the bill, please?",2],
+    ["持ち帰りでお願いします。","To go, please.",3],
+    ["これを一つください。","Could I have one of these?",7],
+    ["とてもおいしいです！","This is delicious!",5],
+    ["どれくらいかかりますか？","How long will it take?",4],
+    ["辛くしないでください。","Could you make it mild?",3],
+    ["別々に払えますか？","Can we pay separately?",2]
+  ]]
 ];
 const spots=[
  '<g transform="rotate(-10 40 40)"><path fill="#8cccae" d="M8 29 30 22l18 8 20-6v36l-20 6-18-8-22 6Z"/><path fill="#bce6c8" d="M8 29 30 22v36l-22 6Zm40 1 20-6v36l-20 6Z"/><path d="M9 44l21-9 18 14 20-5M20 34l-3 27m21-16-4 15" stroke="white" stroke-width="4" fill="none"/></g><path d="M45 47S28 31 28 20a17 17 0 0 1 34 0c0 11-17 27-17 27Z" fill="#fc756a"/><circle cx="45" cy="20" r="7" fill="#fff6ee"/>',
@@ -788,24 +826,81 @@ const spots=[
  '<path fill="#78a6eb" d="M5 16q20-5 35 6 15-11 35-6v48q-19-4-35 5-16-9-35-5Z"/><path fill="#ffefbf" d="M10 12q15-5 30 6 15-11 30-6v46q-14-5-30 4-16-9-30-4Z"/><path d="M40 18v45" stroke="#ebbe81" stroke-width="3"/>',
  '<path d="M16 10h48l-8 60H24Z" fill="#a9d9ff"/><path d="M24 34q7-6 16 0t16 0l-5 30H29Z" fill="#69b1ee"/>'
 ];
+function illustration(art,i){
+  const shades=[['#7dbcea','#b3ddfc','#ffaf57'],['#f7a871','#ffd0a2','#ff915b'],['#52c4ac','#9be6c8','#ffb333']][i%3];
+  const [a,b,c]=shades;
+  return `<svg viewBox="0 0 180 142" aria-hidden="true">
+    <path fill="${b}" opacity=".48" d="M0 142q24-37 48-26 20-34 47-23 36-60 85-42v91Z"/>
+    <path fill="${a}" opacity=".25" d="M18 142q38-20 62-11 38-28 60-23 19-31 40-29v63Z"/>
+    <path d="M9 105c24 6 53-8 40-21-15-13-28 16 11 17 43 1 119-49 73-75" stroke="${a}" stroke-width="1.8" stroke-dasharray="3 5" stroke-linecap="round" fill="none"/>
+    <g fill="#fff" opacity=".85"><path d="M137 40q0-8 8-7 6-15 19-4 12-2 13 11Z"/><path d="M40 62q0-6 6-6 5-13 14-4 10 0 10 10Z"/></g>
+    <path fill="${c}" d="M80 26q2 9 9 10-8 1-9 10-1-9-9-10 8-1 9-10M164 89q1 6 6 7-5 1-6 7-1-6-6-7 5-1 6-7"/>
+    <circle fill="${a}" cx="66" cy="114" r="3"/>
+    <g class="object" transform="translate(64 38) scale(1.16)">${spots[art]}</g>
+  </svg>`;
+}
+
 let category=0;
+const rail=byId('phrases');
+function updatePager(){
+  const end=rail.scrollWidth-rail.clientWidth;
+  byId('prev').disabled=rail.scrollLeft<3;
+  byId('next').disabled=rail.scrollLeft>=end-3;
+}
+rail.addEventListener('scroll',updatePager,{passive:true});
+window.addEventListener('resize',updatePager);
+function moveRail(direction){
+  const step=rail.children[1].offsetLeft-rail.children[0].offsetLeft;
+  const count=Math.max(1,Math.round((rail.clientWidth+18)/step));
+  const index=Math.round(rail.scrollLeft/step);
+  rail.scrollTo({left:(index+direction*count)*step,behavior:motion.matches?'instant':'smooth'});
+}
+on('prev',()=>moveRail(-1));
+on('next',()=>moveRail(1));
+function syncBookmarks(){
+  for(const el of rail.children){
+    const save=el.querySelector('.save-phrase');
+    const saved=hasCard(el.entry);
+    if(saved!==save.disabled){
+      save.disabled=saved;
+      save.title=saved?'カードに保存済み':el.entry.original+' を保存';
+      save.setAttribute('aria-label',save.title);
+      if(saved)pop(save.firstElementChild);
+    }
+  }
+}
 function renderPhrases(){
- const tabs=byId('categories');
- if(!tabs.childElementCount)phrases.forEach(([title],idx)=>{
-  const b=node('button','',title);
-  b.onclick=()=>{category=idx;renderPhrases()};tabs.append(b);
- });
- Array.from(tabs.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===category)));
- byId('phrases').replaceChildren(...phrases[category][1].map(([original,translation,art])=>{
-   const entry={original,translation,from:'ja',to:'en',sourceChoice:'auto',at:Date.now(),id:newId()};
-   const box=node('article','phrase'),open=node('button'),en=node('span','',translation);
-   open.append(node('b','',original),en);en.lang='en';
-   open.onclick=()=>{openEntry(entry);pendingHistory=entry;flushHistory()};
-   const pic=node('span','art');
-   pic.innerHTML='<svg aria-hidden="true" viewBox="0 0 80 80">'+spots[art]+'</svg>';
-   const save=control('icon-button','bookmark',hasCard(entry)?'カードに保存済み':original+' を保存',()=>addCard(entry),true);
-   save.disabled=hasCard(entry);box.append(open,pic,save);return box;
- }));
+  const tabs=byId('categories');
+  if(!tabs.childElementCount)phrases.forEach(([title],idx)=>{
+    const b=node('button','',title);
+    b.onclick=()=>{if(category!==idx){category=idx;renderPhrases()}};
+    tabs.append(b);
+  });
+  Array.from(tabs.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===category)));
+  tabs.style.setProperty('--pos',category);
+  rail.replaceChildren(...phrases[category][1].map(([original,translation,art],i)=>{
+    const entry={original,translation,from:'ja',to:'en',sourceChoice:'auto'};
+    const box=node('article','phrase'),open=node('button','open-phrase'),en=node('span','',translation);
+    box.entry=entry;
+    open.append(node('b','',original),en);en.lang='en';
+    open.onclick=()=>{
+      const item={...entry,at:Date.now(),id:newId(),preset:true};
+      openEntry(item);pendingHistory=item;flushHistory();
+    };
+    const pic=node('span','art');
+    pic.innerHTML=illustration(art,i);
+    const save=control('icon-button save-phrase','bookmark',original+' を保存',()=>addCard(entry),true);
+    const listen=control('icon-button','volume',translation+' を読み上げ',()=>speak(translation,'en',listen),true);
+    listen.disabled=!window.speechSynthesis;
+    const actions=node('div','phrase-actions');
+    actions.append(listen,save);
+    box.append(pic,open,actions);
+    return box;
+  }));
+  rail.scrollLeft=0;
+  syncBookmarks();
+  requestAnimationFrame(updatePager);
+  enter(rail);
 }
 function chosenCards(){
  return findEntries(data.cards,byId('card-search').value).filter(c=>!byId('unlearned').checked || !c.learned);
@@ -846,6 +941,7 @@ on('practice',()=>{
   }
   const entry=deck[n];flipped.delete(entry.id);
   const face=studyCard(entry);
+  face.removeAttribute('id');
   face.querySelectorAll('.study-head button').forEach(b=>b.remove());
   const actions=node('div','row');
   const choose=learned=>{
@@ -853,7 +949,11 @@ on('practice',()=>{
    flipped.delete(entry.id);if(!learned)again.push(entry);n++;display();
   };
   actions.append(control('button','flip','もう一度',()=>choose(false)),control('button primary','check','覚えた',()=>choose(true)));
-  round.replaceChildren(node('p','',(n+1)+' / '+deck.length+' 枚'),face,actions);
+  const progress=node('progress');
+  progress.max=deck.length;progress.value=n+1;
+  progress.setAttribute('aria-label','復習の進み具合');
+  round.replaceChildren(node('p','',(n+1)+' / '+deck.length+' 枚'),progress,face,actions);
+  enter(face);
   review.scrollTop=0;
  }
  shuffle();display();review.showModal();
@@ -866,13 +966,42 @@ function applyTheme(){
  document.querySelector('meta[name=theme-color]').content=prefs.dark?'#202136':'#ffffff';
 }
 on('theme',()=>{prefs.dark=!prefs.dark;applyTheme();savePrefs()});
-for(const [id,key] of [['remember','remember'],['backup','backup'],['auto-pair','pair']]){
+for(const [id,key] of [['remember','remember'],['auto-pair','pair']]){
  const field=byId(id);field.checked=!!prefs[key];
  field.onchange=()=>{
   prefs[key]=field.checked;savePrefs();
   if(key==='remember'&&!prefs.remember)pendingHistory=null;
   if(key==='pair'){overrideDirection=false;if(input.value)queueTranslation(0)}
  };
+}
+const appURL = 'https://kad1213.github.io/honyakun/';
+on('share',()=>byId('sharing').showModal());
+on('copy-link', async()=>{
+  try{
+    await navigator.clipboard.writeText(appURL);
+    pop(byId('copy-link'));
+    notify('リンクをコピーしました');
+  } catch {
+    prompt('このURLをコピーしてください',appURL);
+  }
+});
+byId('send-link').hidden=!navigator.share;
+on('send-link',async()=>{
+  try {
+    await navigator.share({title:'ほんやくん',text:'翻訳と単語カードが使える「ほんやくん」',url:appURL});
+  } catch(e) {
+    if(e.name!=='AbortError')notify('「リンクをコピー」から共有できます');
+  }
+});
+for(const modal of document.querySelectorAll('dialog')){
+  modal.addEventListener('click',e=>{
+    if(e.target!==modal || modal===dialog || modal.id==='review') return;
+    const r=modal.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close();
+  });
+  modal.addEventListener('close',()=>{
+    if(modal.querySelector('#toast')){byId('toast').hidden=true;document.body.append(byId('toast'))}
+  });
 }
 byId('rate').value=prefs.rate;
 byId('rate').onchange=e=>{prefs.rate=e.target.value;savePrefs()};
@@ -922,6 +1051,7 @@ on('expand',()=>{
 });
 on('big-speak',()=>speak(byId('big-text').textContent,byId('big-text').lang));
 on('retry',()=>queueTranslation(0));
+on('retranslate',()=>{overrideDirection=true;queueTranslation(0)});
 on('paste',async()=>{
  const version=revision;
  try{
@@ -967,11 +1097,11 @@ input.addEventListener("compositionstart", () => {
 });
 input.addEventListener("compositionend", () => {
   composing = false;
-  queueTranslation();
+  queueTranslation(60);
 });
 input.addEventListener("input", (event) => {
   if (event.isComposing || composing) {if(!composing)invalidateTranslation();return;}
-  queueTranslation();
+  queueTranslation(event.inputType==="insertFromPaste"?0:autoDelay);
 });
 source.addEventListener("change", () => updateLanguage(source));
 target.addEventListener("change", () => updateLanguage(target));
@@ -988,8 +1118,8 @@ byId("clear-text").addEventListener("click", () => {
   input.focus();
 });
 byId("swap").addEventListener("click", swapLanguages);
-byId("speak-source").addEventListener("click", () => speak(input.value.trim(), result?.from || source.value));
-byId("speak-output").addEventListener("click", () => { if (result) speak(result.translation, result.to); });
+byId("speak-source").addEventListener("click", () => speak(input.value.trim(), result?.from || source.value,speakSource));
+byId("speak-output").addEventListener("click", () => { if (result) speak(result.translation, result.to,speakOutput); });
 byId("copy-output").addEventListener("click", () => {
   if (!result) return;
   flushHistory();
@@ -1037,13 +1167,14 @@ window.addEventListener("hashchange", () => {
   window.scrollTo(0, 0);
 });
 window.addEventListener("online", () => {
-  if (!result && input.value.trim()) queueTranslation(0);
+  if (translationError && !result && input.value.trim() && !composing) queueTranslation(0);
 });
 window.addEventListener("pagehide", flushHistory);
 window.addEventListener("storage", (event) => {
   if (event.key === storageKey || event.key === null) {
     data = readData();
     renderCollections();
+    syncBookmarks();
   }
 });
 showPage();

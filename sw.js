@@ -1,9 +1,10 @@
-// GitHub Pages. Only app assets are cached, never translation requests.
-const cacheName='honyakun-pages-2.0.1';
-const assets=['./','./app.js','./styles.css','./app.webmanifest','./icon.png','./icon-192.png'];
+// App shell only. Do not cache external requests, translation text or user data.
+const cacheName='honyakun-pages-3.1.0';
+const assets=['./','./app.js?v=310','./styles.css?v=310','./app.webmanifest','./icon.png','./icon-192.png','./qr.png','./cover.png','./story.png'];
+const urls=assets.map(asset=>new URL(asset,self.registration.scope).href);
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(cacheName);
-  await cache.addAll(assets);
+  await cache.addAll(urls.map(url=>new Request(url,{cache:'reload'})));
   await self.skipWaiting();
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
@@ -11,20 +12,17 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
   await self.clients.claim();
 })()));
 self.addEventListener('fetch',event=>{
-  const {request}=event;
-  const url=new URL(request.url);
-  if(request.method!=='GET'||url.origin!==location.origin)return;
-  const asset=assets.find(path=>new URL(path,self.registration.scope).pathname===url.pathname)||
-    (url.pathname===new URL('./index.html',self.registration.scope).pathname?'./':null);
-  if(!asset)return;
-  event.respondWith((async()=>{
-    const cache=await caches.open(cacheName);
-    try{
-      const response=await fetch(request);
-      if(response.ok && !response.redirected && !url.search)await cache.put(asset,response.clone()).catch(()=>{});
-      return response;
-    }catch{
-      return (await cache.match(asset))||Response.error();
-    }
-  })());
+  const req=event.request;
+  if(req.method!=='GET')return;
+  const url=new URL(req.url);
+  if(url.origin!==location.origin)return;
+  const root=new URL(self.registration.scope);
+  if(req.mode==='navigate' && (url.pathname===root.pathname || url.pathname===root.pathname+'index.html')){
+    event.respondWith((async()=>{
+      try {const res=await fetch(req);if(res.ok)return res;}catch{}
+      return await caches.match(urls[0],{cacheName}) || Response.error();
+    })());
+  }else if(urls.includes(url.href)){
+    event.respondWith(caches.match(req,{cacheName}).then(hit=>hit||fetch(req)));
+  }
 });

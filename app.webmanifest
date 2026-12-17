@@ -17,5 +17,18 @@
       "sizes": "192x192",
       "type": "image/png"
     }
+  ],
+  "id": "./",
+  "scope": "./",
+  "description": "入力すると自動で翻訳。覚えたい言葉はカードで復習できます。",
+  "shortcuts": [
+    {
+      "name": "翻訳履歴",
+      "url": "./#history"
+    },
+    {
+      "name": "保存カード",
+      "url": "./#cards"
+    }
   ]
 }
