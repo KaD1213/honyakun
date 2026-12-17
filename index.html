@@ -25,8 +25,8 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2048%22%20fill%3D%22none%22%3E%3Cpath%20fill%3D%22%236952eb%22%20d%3D%22M3%2021C3%2010%2011%204%2024%204s21%206%2021%2017v3c0%2011-9%2017-21%2017-3%200-6%200-9-1L7%2044q-2%201-2-2l2-9q-4-4-4-12%22%2F%3E%3Cg%20fill%3D%22white%22%3E%3Crect%20x%3D%2214%22%20y%3D%2216%22%20width%3D%224.6%22%20height%3D%229%22%20rx%3D%222.3%22%2F%3E%3Crect%20x%3D%2229.4%22%20y%3D%2216%22%20width%3D%224.6%22%20height%3D%229%22%20rx%3D%222.3%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M20%2028q4%204.2%208%200%22%20stroke%3D%22white%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E">
   <link rel="apple-touch-icon" href="./icon.png">
   <link rel="manifest" href="./app.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=310">
-  <script defer src="./app.js?v=310"></script>
+  <link rel="stylesheet" href="./styles.css?v=320">
+  <script defer src="./app.js?v=320"></script>
 </head>
 <body>
 <header><div class="bar">
@@ -90,9 +90,20 @@
         <div><h1 id="cards-title">保存カード</h1><p>タップで表裏を切り替えられます。</p></div>
         <div class="row"><button type="button" id="practice" class="button" aria-label="復習する" title="復習する" ><span data-icon="flip"></span><span>復習する</span></button><button type="button" class="button primary" id="manual-card"><span data-icon="plus"></span>カードを作る</button></div>
       </div>
+      <div class="group-bar">
+        <div id="group-tabs" role="group" aria-label="グループで絞り込み"></div>
+        <button type="button" class="button" id="new-group"><span data-icon="plus"></span>グループ</button>
+      </div>
       <div class="cards-toolbar">
+        <button type="button" id="edit-group" class="group-action" hidden><span data-icon="edit"></span>グループ編集</button>
+        <button type="button" id="select-cards" class="group-action"><span data-icon="select"></span>選択</button>
         <label class="row"><input type="checkbox" id="unlearned">未習得のみ</label><span id="card-count" aria-live="polite"></span>
         <label class="search"><span data-icon="search"></span><input type="search" id="card-search" placeholder="カードを検索" aria-label="カードを検索"></label>
+      </div>
+      <div id="selection" hidden>
+        <button id="select-all" type="button">すべて選択</button>
+        <span id="selected-count" aria-live="polite"></span>
+        <button id="move-selected" type="button" class="button primary"><span data-icon="folder"></span>移動</button>
       </div>
       <div id="card-list" class="card-grid"></div>
     </section>
@@ -104,14 +115,47 @@
         <h2 id="dialog-title">カードを作る</h2>
         <button type="button" class="icon-button" id="close-dialog" title="閉じる" aria-label="閉じる"><span data-icon="x"></span></button>
       </div>
-      <div class="dialog-fields">
-        <label>原文の言語<select id="card-source-lang"></select></label>
-        <label>訳文の言語<select id="card-target-lang"></select></label>
-        <label class="wide">原文<textarea id="card-source-text" required maxlength="10000" rows="2" dir="auto"></textarea></label>
-        <label class="wide">訳文<textarea id="card-target-text" required maxlength="10000" rows="2" dir="auto"></textarea></label>
+      <div class="card-langs">
+        <select aria-label="原文の言語" id="card-source-lang"></select>
+        <button class="icon-button" id="card-swap" type="button" title="言語とテキストを入れ替え" aria-label="言語とテキストを入れ替え"><span data-icon="swap"></span></button>
+        <select aria-label="訳文の言語" id="card-target-lang"></select>
       </div>
-      <div class="dialog-footer"><button type="button" class="button secondary" id="cancel-card">キャンセル</button><button type="submit" class="button primary">保存する</button></div>
+      <div class="card-inputs">
+        <textarea aria-label="原文" id="card-source-text" required maxlength="10000" rows="2" dir="auto"></textarea>
+        <div class="card-auto-row">
+          <label class="setting"><input type="checkbox" id="card-auto" checked>自動翻訳</label>
+          <span id="card-status" role="status"></span>
+          <button id="card-retry" type="button" hidden>再翻訳</button>
+        </div>
+        <textarea aria-label="訳文" id="card-target-text" required maxlength="10000" rows="2" dir="auto"></textarea>
+      </div>
+      <div class="card-destination">
+        <span data-icon="folder"></span>
+        <select aria-label="保存先グループ" id="card-group"></select>
+        <button type="button" id="card-new-group" class="icon-button" aria-label="グループを作る" title="グループを作る"><span data-icon="plus"></span></button>
+      </div>
+      <p id="card-disclosure">自動翻訳では原文を Google に送信します。</p>
+      <div class="dialog-footer"><button type="button" class="button secondary" id="cancel-card">キャンセル</button><button id="card-submit" type="submit" class="button primary">保存する</button></div>
       <p class="form-message" id="card-message" aria-live="polite"></p>
+    </form>
+  </dialog>
+  <dialog id="move-dialog" aria-labelledby="move-title">
+    <div class="dialog-heading"><h2 id="move-title">グループに移動</h2><button type="button" class="icon-button" aria-label="閉じる" data-close><span data-icon="x"></span></button></div>
+    <button class="button" id="move-new-group" type="button"><span data-icon="plus"></span>新しいグループを作る</button>
+    <div id="move-list"></div>
+  </dialog>
+  <dialog id="group-dialog" aria-labelledby="group-title">
+    <form id="group-form">
+      <div class="dialog-heading"><h2 id="group-title">グループを作る</h2><button type="button" class="icon-button" aria-label="閉じる" data-close><span data-icon="x"></span></button></div>
+      <label for="group-name">グループ名</label>
+      <input id="group-name" placeholder="例　英単語テスト" autocomplete="off" required maxlength="32">
+      <div id="group-colors" role="group" aria-label="グループの色"></div>
+      <p class="form-message" id="group-message" role="alert"></p>
+      <div class="dialog-footer">
+        <button type="button" id="delete-group" class="icon-button" aria-label="グループを削除" title="グループを削除"><span data-icon="trash"></span></button>
+        <button type="button" class="button secondary" data-close>キャンセル</button>
+        <button id="save-group" type="submit" class="button primary">作成する</button>
+      </div>
     </form>
   </dialog>
 

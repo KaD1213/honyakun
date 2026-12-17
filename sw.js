@@ -1,6 +1,6 @@
 // App shell only. Do not cache external requests, translation text or user data.
-const cacheName='honyakun-pages-3.1.0';
-const assets=['./','./app.js?v=310','./styles.css?v=310','./app.webmanifest','./icon.png','./icon-192.png','./qr.png','./cover.png','./story.png'];
+const cacheName='honyakun-pages-3.2.0';
+const assets=['./','./app.js?v=320','./styles.css?v=320','./app.webmanifest','./icon.png','./icon-192.png','./qr.png','./cover.png','./story.png'];
 const urls=assets.map(asset=>new URL(asset,self.registration.scope).href);
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(cacheName);

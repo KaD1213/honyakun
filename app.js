@@ -1,6 +1,8 @@
 "use strict";
 
 const paths = {
+  folder:'<path d="M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 9h18"/>',
+  select:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="m7 12 3 3 7-7"/>',
   share:'<path d="M12 15V2m-5 5 5-5 5 5M6 10H4v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V10h-2"/>',
   pause:'<path d="M9 6v12M15 6v12" stroke-width="3"/>',
   circle:'<circle cx="12" cy="12" r="8.5"/>',
@@ -140,11 +142,12 @@ function readData() {
   try {
     const stored = JSON.parse(localStorage.getItem(storageKey));
     return {
+      groups: Array.isArray(stored?.groups) ? stored.groups : [],
       history: Array.isArray(stored?.history) ? stored.history : [],
       cards: Array.isArray(stored?.cards) ? stored.cards : []
     };
   } catch {
-    return { history: [], cards: [] };
+    return { history: [], cards: [], groups: [] };
   }
 }
 
@@ -593,6 +596,7 @@ function showPage() {
     if (link.dataset.page === page) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
+  resetSelection();
   renderCollections();
   const targetPage=byId(page+'-page');
   if(showPage.last)enter(targetPage);
@@ -721,10 +725,14 @@ function studyCard(entry) {
     speak(isBack ? entry.translation : entry.original, isBack ? entry.to : entry.from,audio);
   }, true);
   audio.disabled = !("speechSynthesis" in window);
-  footer.append(flip, audio);
+  const group=groupById(entry.groupId);
+  const destination=groupButton(group||{id:'',name:'未分類'},()=>chooseDestination([entry.id]));
+  destination.setAttribute('aria-label','グループを変更　'+(group?.name||'未分類'));
+  footer.append(flip,destination,audio);
   card.append(head, face, footer);
   face.addEventListener("click", toggleFace);
   renderFace();
+  if(selecting)selectableCard(card,entry);
   return card;
 
   function toggleFace() {
@@ -749,10 +757,17 @@ function studyCard(entry) {
 
 function renderCardList() {
   const list = byId("card-list");
+  renderGroups();
   const matching=chosenCards();
   byId('practice').disabled=!matching.length;
   byId("card-count").textContent = (matching.length === data.cards.length ? matching.length : matching.length + " / " + data.cards.length) + "枚";
+  updateSelection(matching);
   if (matching.length) paged(list,matching,studyCard);
+  else if (currentGroup!==null && !byId('card-search').value.trim() && !byId('unlearned').checked){
+    const empty=emptyState('folder','このグループにカードはありません','新しいカードを作るか、「すべて」でカードを選択して移動できます。');
+    if(data.cards.length)empty.append(control('button','cards','すべてのカードを見る',()=>switchGroup(null)));
+    list.replaceChildren(empty);
+  }
   else if (data.cards.length) list.replaceChildren(emptyState("search", "一致するカードがありません", "検索条件を変更してください。"));
   else list.replaceChildren(emptyState("cards", "保存カードはまだありません", "翻訳結果や履歴から、覚えたい言葉を追加しましょう。", "翻訳する"));
 }
@@ -902,24 +917,300 @@ function renderPhrases(){
   requestAnimationFrame(updatePager);
   enter(rail);
 }
+// A card has one optional group. An empty id means 未分類. null shows all groups.
+const palette=['#7256df','#2680cc','#148870','#d87b20','#d5527d','#67758c'];
+const colorNames=['紫','青','緑','オレンジ','ピンク','グレー'];
+let currentGroup=null, selecting=false, selectedCards=new Set();
+const groupDialog=byId('group-dialog'), moveDialog=byId('move-dialog');
+const groupById=id=>data.groups.find(g=>g.id===id);
+const groupKey=name=>name.trim().normalize('NFKC').toLowerCase();
+function resetSelection(){
+  selecting=false;
+  selectedCards.clear();
+}
+function switchGroup(id){
+  currentGroup=id;
+  resetSelection();
+  byId('card-search').value='';
+  byId('unlearned').checked=false;
+  renderCardList();
+  enter(byId('card-list'));
+  byId('group-tabs').querySelector('[aria-pressed=true]')?.scrollIntoView({inline:'nearest',block:'nearest'});
+}
+function groupButton(group,click){
+  const b=control('group-item',group.id===null?'cards':'folder',group.name,click);
+  if(group.id)b.style.setProperty('--folder-color',palette[group.color]);
+  b.title=group.name;
+  return b;
+}
+function renderGroups(){
+  if(currentGroup && !groupById(currentGroup))currentGroup=null;
+  const totals=new Map();
+  for(const c of data.cards)totals.set(c.groupId||'',(totals.get(c.groupId||'')||0)+1);
+  const tabs=byId('group-tabs');
+  const offset=tabs.scrollLeft;
+  const groups=[{id:null,name:'すべて'},...data.groups,{id:'',name:'未分類'}];
+  tabs.replaceChildren(...groups.map(g=>{
+    const b=groupButton(g,()=>switchGroup(g.id));
+    b.setAttribute('aria-pressed',String(currentGroup===g.id));
+    b.append(node('small','',g.id===null?data.cards.length:totals.get(g.id)||0));
+    return b;
+  }));
+  tabs.scrollLeft=offset;
+  byId('edit-group').hidden=!currentGroup;
+}
+function groupOptions(id){
+  const select=byId('card-group');
+  select.replaceChildren(new Option('未分類',''),...data.groups.map(g=>new Option(g.name,g.id)));
+  select.value=groupById(id)?id:'';
+}
+function paintSelection(){
+  const count=selectedCards.size;
+  byId('selected-count').textContent=count+'枚選択中';
+  byId('move-selected').disabled=!count;
+  byId('select-all').textContent=count && count===chosenCards().length?'選択解除':'すべて選択';
+  for(const el of document.querySelectorAll('#card-list .pick-card')){
+    el.setAttribute('aria-pressed',String(selectedCards.has(el.dataset.card)));
+  }
+}
+function updateSelection(items){
+  const available=new Set(items.map(c=>c.id));
+  selectedCards.forEach(id=>{if(!available.has(id))selectedCards.delete(id)});
+  if(!items.length)resetSelection();
+  byId('select-cards').disabled=!items.length;
+  byId('select-cards').replaceChildren(icon(selecting?'x':'select'),selecting?'選択終了':'選択');
+  byId('selection').hidden=!selecting;
+  byId('selection').classList.toggle('active',selecting);
+  byId('manual-card').disabled=selecting;
+  byId('practice').disabled=selecting||!items.length;
+  if(selecting)paintSelection();
+}
+on('select-cards',()=>{
+  selecting=!selecting;
+  selectedCards.clear();
+  renderCardList();
+});
+on('select-all',()=>{
+  const items=chosenCards();
+  selectedCards=selectedCards.size===items.length?new Set():new Set(items.map(c=>c.id));
+  paintSelection();
+});
+function selectableCard(card,entry){
+  const pick=node('button','pick-card');
+  pick.type='button';
+  pick.dataset.card=entry.id;
+  pick.setAttribute('aria-label',entry.original+' を選択');
+  pick.setAttribute('aria-pressed',String(selectedCards.has(entry.id)));
+  pick.append(icon('check'));
+  pick.onclick=()=>{
+    if(selectedCards.has(entry.id))selectedCards.delete(entry.id);
+    else selectedCards.add(entry.id);
+    paintSelection();
+  };
+  card.querySelectorAll('button').forEach(b=>b.disabled=true);
+  card.querySelectorAll('.study-head button').forEach(b=>b.remove());
+  card.append(pick);
+}
+function moveCards(ids,groupId,created){
+  const chosen=new Set(ids);
+  if(!created && groupId && !groupById(groupId))return;
+  if(!updateData(prev=>({...prev,groups:created?[...prev.groups,created]:prev.groups,
+    cards:prev.cards.map(c=>chosen.has(c.id)?{...c,groupId}:c)})))return;
+  groupDialog.close();
+  moveDialog.close();
+  switchGroup(groupId);
+  notify(chosen.size+'枚を「'+(groupById(groupId)?.name||'未分類')+'」に移動しました');
+}
+function chooseDestination(ids){
+  byId('move-title').textContent=ids.length+'枚の移動先';
+  const card=ids.length===1?data.cards.find(c=>c.id===ids[0]):null;
+  byId('move-list').replaceChildren(...[...data.groups,{id:'',name:'未分類'}].map(g=>{
+    const b=groupButton(g,()=>moveCards(ids,g.id));
+    if(card && (card.groupId||'')===g.id)b.append(icon('check'));
+    return b;
+  }));
+  byId('move-new-group').onclick=()=>editGroup(null,'move',ids);
+  moveDialog.showModal();
+}
+on('move-selected',()=>chooseDestination([...selectedCards]));
+on('new-group',()=>editGroup(null,selecting && selectedCards.size?'move':'list',[...selectedCards]));
+on('edit-group',()=>editGroup(groupById(currentGroup),'list'));
+on('card-new-group',()=>editGroup(null,'form'));
+function editGroup(group,origin,ids=[]){
+  const title=byId('group-name'),error=byId('group-message');
+  title.value=group?.name||'';
+  error.textContent='';
+  let color=group?.color??data.groups.length%palette.length;
+  byId('group-title').textContent=group?'グループを編集':origin==='move'?'グループを作って移動':'グループを作る';
+  byId('save-group').textContent=group?'保存する':origin==='move'?'作って移動':'作成する';
+  const colors=byId('group-colors');
+  colors.replaceChildren(...palette.map((value,i)=>{
+    const b=control('icon-button','check',colorNames[i],()=>{
+      color=i;
+      Array.from(colors.children).forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)));
+      pop(b);
+    },true);
+    b.style.setProperty('--dot',value);
+    b.setAttribute('aria-pressed',String(color===i));
+    return b;
+  }));
+  byId('delete-group').hidden=!group;
+  byId('delete-group').onclick=()=>{
+    if(!group||!confirm('「'+group.name+'」を削除しますか？ 中のカードは未分類に残ります。'))return;
+    if(updateData(prev=>({...prev,groups:prev.groups.filter(g=>g.id!==group.id),
+       cards:prev.cards.map(c=>c.groupId===group.id?{...c,groupId:''}:c)}))){
+      groupDialog.close();switchGroup(null);notify('グループを削除しました');
+    }
+  };
+  byId('group-form').onsubmit=e=>{
+    e.preventDefault();
+    const name=title.value.trim(),key=groupKey(name);
+    if(!name){error.textContent='グループ名を入力してください。';return;}
+    if(['すべて','未分類'].includes(key)||data.groups.some(g=>g.id!==group?.id&&groupKey(g.name)===key)){
+      error.textContent='この名前は使用中です。別の名前を入力してください。';return;
+    }
+    const next={name,color,id:group?.id||newId()};
+    if(origin==='move')return moveCards(ids,next.id,next);
+    if(!updateData(prev=>({...prev,groups:group?prev.groups.map(g=>g.id===next.id?next:g):[...prev.groups,next]}))){
+      error.textContent='グループを保存できませんでした。';return;
+    }
+    groupDialog.close();
+    if(origin==='form')groupOptions(next.id);
+    else switchGroup(next.id);
+  };
+  groupDialog.showModal();title.focus();
+}
 function chosenCards(){
- return findEntries(data.cards,byId('card-search').value).filter(c=>!byId('unlearned').checked || !c.learned);
+ const cards=currentGroup===null?data.cards:data.cards.filter(c=>(c.groupId||'')===currentGroup);
+ return findEntries(cards,byId('card-search').value).filter(c=>!byId('unlearned').checked || !c.learned);
 }
 function setLearned(entry,learned){
  return updateData(prev=>({...prev,cards:prev.cards.map(c=>c.id===entry.id?{...c,learned}:c)}));
 }
-function editCard(entry){
- editing=entry;
- byId('card-form').reset();
- byId('dialog-title').textContent=entry?'カードを編集':'カードを作る';
- const to=entry?.to || target.value;
- setLanguage(byId('card-source-lang'),entry?.from || result?.from || (source.value!=='auto'?source.value:to==='ja'?'en':'ja'));
- setLanguage(byId('card-target-lang'),to);
- byId('card-source-text').value=entry?.original||'';
- byId('card-target-text').value=entry?.translation||'';
- byId('card-message').textContent='';
- dialog.showModal();byId('card-source-text').focus();
+const front=byId('card-source-text'),back=byId('card-target-text');
+const frontLang=byId('card-source-lang'),backLang=byId('card-target-lang');
+const autoCard=byId('card-auto'),cardHint=byId('card-status'),retryCard=byId('card-retry');
+const cardError=byId('card-message');
+let cardTask=null,cardTimer,cardRevision=0,cardIME=false,customBack=false,detectedFront='';
+function cancelDraft(){
+  ++cardRevision;
+  clearTimeout(cardTimer);
+  cardTask?.abort();cardTask=null;
+  cardHint.textContent='';
+  cardError.textContent='';
+  retryCard.hidden=true;
+  byId('card-submit').disabled=false;
+  back.removeAttribute('aria-busy');
 }
+function draftLabels(){
+  front.placeholder=frontLang.value==='auto'?'原文を入力':languageName(frontLang.value)+'を入力';
+  back.placeholder=languageName(backLang.value)+(autoCard.checked?'の訳文':'を入力');
+  front.lang=frontLang.value==='auto'?'':frontLang.value;
+  back.lang=backLang.value;
+  byId('card-disclosure').hidden=!autoCard.checked;
+}
+function translateDraft(delay=autoDelay,force=false){
+  cancelDraft();
+  detectedFront='';
+  const original=front.value.trim(),from=frontLang.value,to=backLang.value;
+  if(!autoCard.checked || cardIME || !dialog.open)return;
+  if(customBack && back.value.trim() && !force){
+    cardHint.textContent='手入力を優先';
+    retryCard.hidden=!original;
+    return;
+  }
+  if(!force)back.value='';
+  if(!original)return;
+  if(from===to){cardError.textContent='異なる言語を選んでください。';return;}
+  const version=cardRevision;
+  cardHint.textContent='翻訳中…';
+  byId('card-submit').disabled=true;
+  back.setAttribute('aria-busy','true');
+  cardTimer=setTimeout(async()=>{
+    const controller=new AbortController();
+    cardTask=controller;
+    try{
+      const translated=await requestTranslation(original,from,to,controller);
+      if(version!==cardRevision || !dialog.open || cardIME)return;
+      detectedFront=translated.from;
+      back.value=translated.translation;
+      customBack=false;
+      cardHint.textContent='編集できます';
+      animate(back,[{opacity:.5},{opacity:1}]);
+    }catch{
+      if(version!==cardRevision||!dialog.open)return;
+      cardHint.textContent='翻訳できません';
+      retryCard.hidden=false;
+      cardError.textContent='再翻訳するか、訳文を直接入力してください。';
+    }finally{
+      if(version===cardRevision){
+        cardTask=null;
+        byId('card-submit').disabled=false;
+        back.removeAttribute('aria-busy');
+      }
+    }
+  },delay);
+}
+function editCard(entry){
+  cancelDraft();
+  editing=entry;
+  cardIME=false;customBack=false;detectedFront='';
+  byId('card-form').reset();
+  byId('dialog-title').textContent=entry?'カードを編集':'カードを作る';
+  setLanguage(frontLang,entry?.from||'ja');
+  setLanguage(backLang,entry?.to||'en');
+  front.value=entry?.original||'';
+  back.value=entry?.translation||'';
+  groupOptions(entry?entry.groupId:currentGroup);
+  draftLabels();
+  dialog.showModal();front.focus();
+}
+front.oncompositionstart=()=>{cardIME=true;cancelDraft()};
+front.oncompositionend=()=>{cardIME=false;translateDraft(65)};
+front.oninput=e=>{
+  if(e.isComposing||cardIME){cancelDraft();return;}
+  translateDraft(e.inputType==='insertFromPaste'?0:autoDelay);
+};
+function manualAnswer(){
+  cancelDraft();
+  customBack=true;
+  if(autoCard.checked){
+    cardHint.textContent='手入力を優先';
+    retryCard.hidden=!front.value.trim();
+  }
+}
+back.oncompositionstart=manualAnswer;
+back.oninput=manualAnswer;
+on('card-retry',()=>translateDraft(0,true));
+autoCard.onchange=()=>{
+  draftLabels();
+  if(!autoCard.checked){cancelDraft();return;}
+  customBack=!!back.value.trim();
+  translateDraft(0);
+};
+for(const changed of [frontLang,backLang]){
+  changed.onchange=()=>{
+    if(frontLang.value===backLang.value){
+      const other=changed===frontLang?backLang:frontLang;
+      other.value=changed.value==='ja'?'en':'ja';
+    }
+    draftLabels();
+    translateDraft(0);
+  };
+}
+on('card-swap',()=>{
+  if(cardIME)return;
+  const from=frontLang.value==='auto'?detectedFront||guessSource(front.value,backLang.value):frontLang.value;
+  const previousTarget=backLang.value;
+  cancelDraft();
+  setLanguage(frontLang,previousTarget);
+  setLanguage(backLang,from && from!==previousTarget && from!=='auto'?from:previousTarget==='ja'?'en':'ja');
+  [front.value,back.value]=[back.value,front.value];
+  customBack=false;detectedFront='';
+  draftLabels();
+  animate(byId('card-swap').firstElementChild,[{transform:'rotate(0deg)'},{transform:'rotate(180deg)'}]);
+  if(front.value && !back.value)translateDraft(0);
+});
 on('manual-card',()=>editCard(null));
 byId('unlearned').onchange=renderCardList;
 on('practice',()=>{
@@ -942,6 +1233,7 @@ on('practice',()=>{
   const entry=deck[n];flipped.delete(entry.id);
   const face=studyCard(entry);
   face.removeAttribute('id');
+  face.querySelector('.group-item').remove();
   face.querySelectorAll('.study-head button').forEach(b=>b.remove());
   const actions=node('div','row');
   const choose=learned=>{
@@ -1015,7 +1307,7 @@ on('wipe',()=>{
 });
 on('export',()=>{
  flushHistory();
- const url=URL.createObjectURL(new Blob([JSON.stringify({version:2,...data})],{type:'application/json'}));
+ const url=URL.createObjectURL(new Blob([JSON.stringify({version:3,...data})],{type:'application/json'}));
  const a=node('a');a.href=url;a.download='honyakun-'+new Date().toISOString().slice(0,10)+'.json';
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
 });
@@ -1031,16 +1323,30 @@ byId('file').onchange=async e=>{
    return {original:v.original,translation:v.translation,from:v.from||'auto',to:v.to,sourceChoice:validLang(v.sourceChoice)?v.sourceChoice:v.from||'auto',id:newId(),at:Number.isFinite(v.at)&&Math.abs(v.at)<8.64e15?v.at:Date.now(),learned:v.learned===true};
   });
   const history=read(parsed.history),cards=read(parsed.cards);
-  if(!confirm('履歴 '+history.length+' 件、カード '+cards.length+' 枚を読み込みますか？ 同じ内容は重複させません。'))return;
+  const groups=[...data.groups],groupIds=new Map();
+  const byName=new Map(groups.map(g=>[groupKey(g.name),g]));
+  for(const g of parsed.groups??[]){
+    if(typeof g.id!=='string'||!g.id||groupIds.has(g.id)||typeof g.name!=='string'||!g.name.trim()||g.name.length>32)throw Error();
+    const key=groupKey(g.name);
+    if(['すべて','未分類'].includes(key))throw Error();
+    if(!byName.has(key)){
+      const next={id:newId(),name:g.name.trim(),color:Number.isInteger(g.color)&&palette[g.color]?g.color:0};
+      groups.push(next);byName.set(key,next);
+    }
+    groupIds.set(g.id,byName.get(key).id);
+  }
+  cards.forEach((c,i)=>{c.groupId=groupIds.get(parsed.cards[i].groupId)||''});
+  if(!confirm('グループ '+groupIds.size+' 件、履歴 '+history.length+' 件、カード '+cards.length+' 枚を読み込みますか？ 同じ内容は重複させません。'))return;
   const merge=(existing,incoming)=>{
    const index=new Map();
    for(const v of [...existing,...incoming]){
     const key=JSON.stringify([v.from,v.to,v.original,v.translation]);
     if(!index.has(key))index.set(key,v);
+    else if(v.groupId && !index.get(key).groupId)index.set(key,{...index.get(key),groupId:v.groupId});
    }
    return [...index.values()].sort((a,b)=>b.at-a.at);
   };
-  if(updateData(prev=>({cards:merge(prev.cards,cards),history:merge(prev.history,history)})))notify('読み込みました');
+  if(updateData(prev=>({groups,cards:merge(prev.cards,cards),history:merge(prev.history,history)})))notify('読み込みました');
  }catch{notify('ほんやくんから書き出した JSON ファイルを選んでください。')}
 };
 on('expand',()=>{
@@ -1138,13 +1444,19 @@ for(const [id,render] of [['history-search',renderHistory],['card-search',render
 }
 byId("close-dialog").addEventListener("click", () => dialog.close());
 byId("cancel-card").addEventListener("click", () => dialog.close());
-dialog.onclose=()=>{if(!byId('toast').hidden)document.body.append(byId('toast'))};
+dialog.onclose=()=>{cancelDraft();if(!byId('toast').hidden)document.body.append(byId('toast'))};
 byId("card-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const card = {
     original: byId("card-source-text").value.trim(), translation: byId("card-target-text").value.trim(),
-    from: byId("card-source-lang").value, to: byId("card-target-lang").value
+    from: frontLang.value==='auto'?detectedFront||'auto':frontLang.value, to: backLang.value,
+    groupId: byId("card-group").value
   };
+  if (cardIME || byId('card-submit').disabled)return;
+  if(card.groupId && !groupById(card.groupId)){
+    groupOptions('');
+    cardError.textContent='保存先が削除されました。グループを選び直してください。';return;
+  }
   if (!card.original || !card.translation) {
     byId("card-message").textContent = "原文と訳文を入力してください。";
     return;
@@ -1154,9 +1466,9 @@ byId("card-form").addEventListener("submit", (event) => {
     return;
   }
   if (editing ? updateData(prev=>({...prev,cards:prev.cards.map(c=>c.id===editing.id?{...c,...card,sourceChoice:card.from}:c)})) : addCard(card)) {
-    byId("card-search").value = "";
-    renderCardList();
     dialog.close();
+    if(currentGroup!==null || (!editing && card.groupId)) switchGroup(card.groupId);
+    else switchGroup(null);
   } else {
     byId("card-message").textContent = "このブラウザに保存できませんでした。";
   }
