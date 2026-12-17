@@ -51,7 +51,8 @@ const displayNames = new Intl.DisplayNames(["ja"], { type: "language" });
 const dateFormat = new Intl.DateTimeFormat("ja-JP", { dateStyle: "medium", timeStyle: "short" });
 const numberFormat = new Intl.NumberFormat("ja-JP");
 const limit = 3000;
-const storageKey = "honyakun.pages.v1";
+const onNetlify=location.hostname==='capable-narwhal-9f277a.netlify.app';
+const storageKey = onNetlify?'kotoba-clip-v1':'honyakun.pages.v1';
 const byId = (id) => document.getElementById(id);
 const input = byId("source-text");
 const source = byId("source-language");
@@ -589,7 +590,8 @@ function pairTag(entry) {
 }
 
 function showPage() {
-  const requested = location.hash.slice(1);
+  const route = location.hash.slice(1);
+  const requested = route.startsWith('deck=') || route==='migrate'?'cards':route;
   const page = ["translate", "history", "cards"].includes(requested) ? requested : "translate";
   document.querySelectorAll(".page").forEach((section) => { section.hidden = section.id !== page + "-page"; });
   document.querySelectorAll("[data-page]").forEach((link) => {
@@ -1311,44 +1313,6 @@ on('export',()=>{
  const a=node('a');a.href=url;a.download='honyakun-'+new Date().toISOString().slice(0,10)+'.json';
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
 });
-on('import',()=>byId('file').click());
-byId('file').onchange=async e=>{
- const file=e.target.files[0];if(!file)return;e.target.value='';
- try{
-  if(file.size>10*1024*1024)throw Error();
-  const parsed=JSON.parse(await file.text());
-  const validLang=code=>typeof code==='string' && /^[a-z]{2,4}(-[a-z0-9]{2,8}){0,2}$/i.test(code);
-  const read=items=>items.map(v=>{
-   if(!['original','translation'].every(k=>typeof v[k]==='string'&&v[k].trim()&&v[k].length<=12000) || !validLang(v.to)||!validLang(v.from||'auto'))throw Error();
-   return {original:v.original,translation:v.translation,from:v.from||'auto',to:v.to,sourceChoice:validLang(v.sourceChoice)?v.sourceChoice:v.from||'auto',id:newId(),at:Number.isFinite(v.at)&&Math.abs(v.at)<8.64e15?v.at:Date.now(),learned:v.learned===true};
-  });
-  const history=read(parsed.history),cards=read(parsed.cards);
-  const groups=[...data.groups],groupIds=new Map();
-  const byName=new Map(groups.map(g=>[groupKey(g.name),g]));
-  for(const g of parsed.groups??[]){
-    if(typeof g.id!=='string'||!g.id||groupIds.has(g.id)||typeof g.name!=='string'||!g.name.trim()||g.name.length>32)throw Error();
-    const key=groupKey(g.name);
-    if(['すべて','未分類'].includes(key))throw Error();
-    if(!byName.has(key)){
-      const next={id:newId(),name:g.name.trim(),color:Number.isInteger(g.color)&&palette[g.color]?g.color:0};
-      groups.push(next);byName.set(key,next);
-    }
-    groupIds.set(g.id,byName.get(key).id);
-  }
-  cards.forEach((c,i)=>{c.groupId=groupIds.get(parsed.cards[i].groupId)||''});
-  if(!confirm('グループ '+groupIds.size+' 件、履歴 '+history.length+' 件、カード '+cards.length+' 枚を読み込みますか？ 同じ内容は重複させません。'))return;
-  const merge=(existing,incoming)=>{
-   const index=new Map();
-   for(const v of [...existing,...incoming]){
-    const key=JSON.stringify([v.from,v.to,v.original,v.translation]);
-    if(!index.has(key))index.set(key,v);
-    else if(v.groupId && !index.get(key).groupId)index.set(key,{...index.get(key),groupId:v.groupId});
-   }
-   return [...index.values()].sort((a,b)=>b.at-a.at);
-  };
-  if(updateData(prev=>({groups,cards:merge(prev.cards,cards),history:merge(prev.history,history)})))notify('読み込みました');
- }catch{notify('ほんやくんから書き出した JSON ファイルを選んでください。')}
-};
 on('expand',()=>{
  if(!result)return;
  flushHistory();
