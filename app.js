@@ -74,7 +74,7 @@ const translationCache = new Map();
 const textEncoder = new TextEncoder();
 const autoDelay = 145;
 const optKey = 'honyakun.pages.prefs.v2';
-let prefs = {remember:true, pair:true, rate:'1', dark:false, from:'auto', to:'en'};
+let prefs = {context:'standard',remember:true, pair:true, rate:'1', dark:false, from:'auto', to:'en'};
 try { Object.assign(prefs,JSON.parse(localStorage.getItem(optKey))); } catch {}
 function savePrefs(){try{localStorage.setItem(optKey,JSON.stringify(prefs))}catch{notify('設定を保存できませんでした')}}
 let overrideDirection = false, editing = null, revision = 0;
@@ -86,7 +86,7 @@ const motion = matchMedia('(prefers-reduced-motion: reduce)');
 function animate(el,frames,ms=270,easing='cubic-bezier(.2,.8,.25,1)'){
   if(!el || !el.animate || !el.getAnimations || motion.matches) return;
   el.getAnimations().filter(a=>a.id==='pulse').forEach(a=>a.cancel());
-  el.animate(frames,{id:'pulse',duration:ms,easing});
+  el.animate(frames,{id:'pulse',duration:Math.min(ms,180),easing});
 }
 function pop(el){
   animate(el,[{transform:'scale(.93)'},{transform:'scale(1.045)',offset:.48},{transform:'scale(1)'}],360);
@@ -452,7 +452,7 @@ async function requestTranslation(original, from, to, controller) {
   const deadline = setTimeout(()=>controller.abort(),timeout);
   try {
     const translated = await googleTranslate(original,from,to,controller.signal);
-    return {...translated,engine:'google'};
+    return {...translated,translation:adaptTranslation(original,translated.translation,translated.from||from,to,prefs.context),engine:'google'};
   } finally {
     clearTimeout(deadline);
   }
@@ -470,16 +470,17 @@ function flushHistory() {
 }
 
 function acceptTranslation(translated, original, sourceChoice, to) {
-  result = { ...translated, original, sourceChoice, to, id: newId(), at: Date.now() };
+  result = { ...translated, context:prefs.context, original, sourceChoice, to, id: newId(), at: Date.now() };
   previousResult = null;
   pendingHistory = result;
   historyTimer = setTimeout(flushHistory, Math.max(0, 850 - (Date.now() - lastEditAt)));
 }
 
 async function translate(original, sourceChoice, to) {
-  const key = JSON.stringify([original, sourceChoice, to]);
+  const context=prefs.context;
+  const key = JSON.stringify([original, sourceChoice, to, context]);
   // Old history and imported cards are for viewing only. Only verified Google results can skip a request.
-  const stored = data.history.find(v=>v.engine==='google' && v.original===original && v.to===to &&
+  const stored = data.history.find(v=>v.engine==='google' && (v.context||'standard')===context && v.original===original && v.to===to &&
     (v.sourceChoice===sourceChoice || v.from===sourceChoice));
   const cached = translationCache.get(key) || (stored && {translation:stored.translation,from:stored.from,engine:'google'});
 
@@ -576,6 +577,7 @@ function openEntry(entry) {
   setLanguage(target, entry.to);
   input.value = entry.original;
   result = entry;overrideDirection=false;
+  prefs.context=entry.context||'standard';byId('translation-context').value=prefs.context;
   input.scrollTop=0;
   updateInputControls();
   updateTranslation();
@@ -601,7 +603,7 @@ function showPage() {
   resetSelection();
   renderCollections();
   const targetPage=byId(page+'-page');
-  if(showPage.last)enter(targetPage);
+  if(showPage.last && showPage.last!==page)animate(targetPage,[{opacity:.86,transform:'translateY(2px)'},{opacity:1,transform:'none'}],125);
   showPage.last=page;
   document.querySelector('nav').style.setProperty('--pos', ['translate','history','cards'].indexOf(page));
   if(page==='translate')requestAnimationFrame(updatePager);
@@ -645,9 +647,9 @@ function emptyState(glyph, title, detail, linkText) {
   return empty;
 }
 
-function deleteEntry(list, entry) {
+async function deleteEntry(list, entry) {
   const label = list === "cards" ? "このカード" : "この履歴";
-  if (!window.confirm(label + "を削除しますか？")) return;
+  if (!await askDelete(label + "を削除しますか？", list==="cards"?"このカードと学習記録が削除されます。":"この翻訳履歴だけが削除されます。保存カードは残ります。",entry.original,entry.translation)) return;
   const success = updateData((previous) => ({
     ...previous, [list]: previous[list].filter(({ id }) => id !== entry.id)
   }));
@@ -667,7 +669,7 @@ function historyRow(entry) {
   const actions = node("div", "entry-actions");
   const saved = hasCard(entry);
   const add = control("add-button" + (saved ? " is-saved" : ""), saved ? "check" : "plus",
-    saved ? "保存済み" : "カードに追加", () => addCard(entry));
+    saved ? "保存済み" : "カードに追加", () => openSaveDestination(entry));
   add.disabled = saved;
   actions.append(add, control("icon-button", "trash", "履歴を削除", () => deleteEntry("history", entry), true));
   head.append(metadata, actions);
@@ -761,6 +763,8 @@ function renderCardList() {
   const list = byId("card-list");
   renderGroups();
   const matching=chosenCards();
+  const allInGroup=currentGroup===null?data.cards:data.cards.filter(c=>(c.groupId||'')===currentGroup);
+  renderStudySummary(allInGroup);
   byId('practice').disabled=!matching.length;
   byId("card-count").textContent = (matching.length === data.cards.length ? matching.length : matching.length + " / " + data.cards.length) + "枚";
   updateSelection(matching);
@@ -906,7 +910,7 @@ function renderPhrases(){
     };
     const pic=node('span','art');
     pic.innerHTML=illustration(art,i);
-    const save=control('icon-button save-phrase','bookmark',original+' を保存',()=>addCard(entry),true);
+    const save=control('icon-button save-phrase','bookmark',original+' を保存',()=>openSaveDestination(entry),true);
     const listen=control('icon-button','volume',translation+' を読み上げ',()=>speak(translation,'en',listen),true);
     listen.disabled=!window.speechSynthesis;
     const actions=node('div','phrase-actions');
@@ -1057,8 +1061,8 @@ function editGroup(group,origin,ids=[]){
     return b;
   }));
   byId('delete-group').hidden=!group;
-  byId('delete-group').onclick=()=>{
-    if(!group||!confirm('「'+group.name+'」を削除しますか？ 中のカードは未分類に残ります。'))return;
+  byId('delete-group').onclick=async()=>{
+    if(!group||!await askDelete('グループを削除しますか？','中のカードは未分類に移動し、カード自体は残ります。',group.name))return;
     if(updateData(prev=>({...prev,groups:prev.groups.filter(g=>g.id!==group.id),
        cards:prev.cards.map(c=>c.groupId===group.id?{...c,groupId:''}:c)}))){
       groupDialog.close();switchGroup(null);notify('グループを削除しました');
@@ -1078,16 +1082,17 @@ function editGroup(group,origin,ids=[]){
     }
     groupDialog.close();
     if(origin==='form')groupOptions(next.id);
+    else if(origin==='save')finishDestination(next.id);
     else switchGroup(next.id);
   };
   groupDialog.showModal();title.focus();
 }
 function chosenCards(){
  const cards=currentGroup===null?data.cards:data.cards.filter(c=>(c.groupId||'')===currentGroup);
- return findEntries(cards,byId('card-search').value).filter(c=>!byId('unlearned').checked || !c.learned);
+ return findEntries(cards,byId('card-search').value).filter(c=>!byId('unlearned').checked || !c.learned).sort((a,b)=>Number(!!a.learned)-Number(!!b.learned));
 }
-function setLearned(entry,learned){
- return updateData(prev=>({...prev,cards:prev.cards.map(c=>c.id===entry.id?{...c,learned}:c)}));
+function setLearned(entry,learned,reviewed=false){
+ return updateData(prev=>({...prev,cards:prev.cards.map(c=>c.id===entry.id?{...c,learned,...(reviewed?{attempts:(Number(c.attempts)||0)+1,mistakes:(Number(c.mistakes)||0)+(learned?0:1),lastReview:Date.now(),streak:learned?(Number(c.streak)||0)+1:0}:{})}:c)}));
 }
 const front=byId('card-source-text'),back=byId('card-target-text');
 const frontLang=byId('card-source-lang'),backLang=byId('card-target-lang');
@@ -1215,43 +1220,7 @@ on('card-swap',()=>{
 });
 on('manual-card',()=>editCard(null));
 byId('unlearned').onchange=renderCardList;
-on('practice',()=>{
- const deck=chosenCards();
- if(!deck.length)return;
- const review=byId('review'),round=byId('round');
- let n=0,again=[];
- function shuffle(){
-  for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
- }
- function display(){
-  if(n===deck.length){
-   round.replaceChildren(node('h3','','復習が終わりました'),node('p','',deck.length+'枚中 '+(n-again.length)+'枚を覚えました。'));
-   const actions=node('div','row');actions.style.marginTop='18px';
-   if(again.length) actions.append(control('button','flip','残りの'+again.length+'枚を復習',()=>{
-    deck.splice(0,deck.length,...again);again=[];n=0;shuffle();display();
-   }));
-   actions.append(control('button primary','check','完了',()=>review.close()));round.append(actions);return;
-  }
-  const entry=deck[n];flipped.delete(entry.id);
-  const face=studyCard(entry);
-  face.removeAttribute('id');
-  face.querySelector('.group-item').remove();
-  face.querySelectorAll('.study-head button').forEach(b=>b.remove());
-  const actions=node('div','row');
-  const choose=learned=>{
-   if(!setLearned(entry,learned))return;
-   flipped.delete(entry.id);if(!learned)again.push(entry);n++;display();
-  };
-  actions.append(control('button','flip','もう一度',()=>choose(false)),control('button primary','check','覚えた',()=>choose(true)));
-  const progress=node('progress');
-  progress.max=deck.length;progress.value=n+1;
-  progress.setAttribute('aria-label','復習の進み具合');
-  round.replaceChildren(node('p','',(n+1)+' / '+deck.length+' 枚'),progress,face,actions);
-  enter(face);
-  review.scrollTop=0;
- }
- shuffle();display();review.showModal();
-});
+on('practice',()=>openReviewSetup());
 function applyTheme(){
  document.documentElement.classList.toggle('dark',prefs.dark);
  const toggle=byId('theme');
@@ -1276,7 +1245,7 @@ on('copy-link', async()=>{
     pop(byId('copy-link'));
     notify('リンクをコピーしました');
   } catch {
-    prompt('このURLをコピーしてください',appURL);
+    byId('copy-fallback-value').value=appURL;byId('copy-fallback').showModal();byId('copy-fallback-value').select();
   }
 });
 byId('send-link').hidden=!navigator.share;
@@ -1301,8 +1270,8 @@ byId('rate').value=prefs.rate;
 byId('rate').onchange=e=>{prefs.rate=e.target.value;savePrefs()};
 for(const id of ['prefs','privacy'])on(id,()=>byId('options').showModal());
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
-on('wipe',()=>{
- if(confirm('翻訳履歴をすべて削除しますか？ 保存カードは残ります。')){
+on('wipe',async()=>{
+ if(await askDelete('翻訳履歴をすべて削除しますか？','保存カードは残ります。削除した履歴は元に戻せません。',data.history.length+'件の翻訳履歴')){
   clearTimeout(historyTimer);pendingHistory=null;translationCache.clear();
   if(updateData(prev=>({...prev,history:[]})))notify('履歴を削除しました');
  }
@@ -1398,7 +1367,7 @@ byId("copy-output").addEventListener("click", () => {
 byId("save-output").addEventListener("click", () => {
   if (!result) return;
   flushHistory();
-  addCard(result);
+  openSaveDestination(result);
 });
 for(const [id,render] of [['history-search',renderHistory],['card-search',renderCardList]]){
   let t;
@@ -1453,6 +1422,185 @@ window.addEventListener("storage", (event) => {
     syncBookmarks();
   }
 });
+
+
+/* Honyakun 4: context, destination picker, accessible confirmation and practice. */
+function adaptTranslation(original, translation, from, to, context) {
+  if(from!=='ja'||to!=='en'||context==='standard')return translation;
+  const normalized=original.trim().replace(/[。！!？?]$/,'');
+  const variants={
+    school:{'明日の発表、緊張するけど楽しみ':"I'm nervous about tomorrow's presentation, but I'm looking forward to it.",'授業が終わったら、図書館で一緒に勉強しない':"Want to study together at the library after class?",'課題を提出してもいいですか':'May I submit my assignment?'},
+    daily:{'久しぶり':"Long time no see!",'お疲れ様':"Great work!",'ちょっと待って':"Just a second.",'またね':"See you later!",'よろしくね':"Looking forward to it!"},
+    polite:{'ちょっと待って':'Could you please wait a moment?','写真を撮ってもらえますか':'Could you please take a photo for me?','もう一度言ってください':'Could you please say that again?'}
+  };
+  const exact=variants[context]?.[normalized];
+  if(exact)return exact;
+  if(context==='school' && /発表/.test(original) && /授業|学校|クラス|プレゼン|緊張|発表会/.test(original) && !/ニュース|声明|公式|発表された|結果/.test(original)){
+    return translation.replace(/\bannouncement(s?)\b/gi,(word,plural)=>(word[0]==='A'?'Presentation':'presentation')+plural);
+  }
+  return translation;
+}
+function askDelete(title, description, primary='', secondary=''){
+  const modal=byId('confirm-dialog');
+  if(modal.open)return Promise.resolve(false);
+  byId('confirm-title').textContent=title;
+  byId('confirm-description').textContent=description;
+  const preview=byId('confirm-preview');
+  preview.replaceChildren();
+  if(primary)preview.append(node('b','',primary));
+  if(secondary)preview.append(node('span','',secondary));
+  preview.hidden=!primary;
+  return new Promise(resolve=>{
+    modal.returnValue='cancel';
+    modal.addEventListener('close',()=>resolve(modal.returnValue==='delete'),{once:true});
+    modal.showModal();
+    byId('confirm-cancel').focus();
+  });
+}
+let destinationEntry=null;
+function openSaveDestination(entry){
+  if(hasCard(entry))return;
+  destinationEntry={...entry};
+  const preview=byId('save-preview');
+  preview.replaceChildren(node('b','',entry.original),node('span','',entry.translation));
+  const list=byId('save-group-list');
+  list.replaceChildren(...[{id:'',name:'未分類'},...data.groups].map(group=>{
+    const button=groupButton(group,()=>finishDestination(group.id));
+    button.append(icon('chevron-right'));return button;
+  }));
+  byId('save-destination').showModal();
+}
+function finishDestination(id){
+  if(!destinationEntry)return;
+  if(id&&!groupById(id)){notify('グループが見つかりません');return}
+  if(addCard({...destinationEntry,groupId:id})){
+    byId('save-destination').close();
+    destinationEntry=null;
+    notify('「'+(groupById(id)?.name||'未分類')+'」に保存しました');
+  }
+}
+function renderStudySummary(cards){
+  const learned=cards.filter(c=>c.learned).length,total=cards.length;
+  byId('study-progress-count').textContent=learned+' / '+total+' 枚';
+  byId('study-progress').max=total||1;
+  byId('study-progress').value=learned;
+  byId('study-progress-percent').textContent=(total?Math.round(learned/total*100):0)+'%';
+
+  byId('study-progress-text').textContent=total?'覚えたカード':'カードを保存して学習を始めよう';
+}
+function normalizeAnswer(s){
+  return s.normalize('NFKC').toLowerCase().replace(/[‘’]/g,"'").replace(/[。．.!！?？、,，]+$/g,'').replace(/\s+/g,' ').trim();
+}
+function shuffled(values){
+  const result=[...values];
+  for(let i=result.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[result[i],result[j]]=[result[j],result[i]]}
+  return result;
+}
+function openReviewSetup(){
+  const deck=chosenCards();
+  if(!deck.length)return;
+  byId('setup-count').textContent=deck.length+'枚のカードを復習します';
+  const choice=document.querySelector('input[name="review-mode"][value="choice"]');
+  choice.disabled=deck.length<4 || new Set(deck.map(c=>c.translation)).size<4;
+  choice.closest('label').classList.toggle('unavailable',choice.disabled);
+  choice.closest('label').querySelector('small').textContent=choice.disabled?'異なる訳文のカードが4枚必要':'正しい訳を選ぶ';
+  if(choice.disabled && choice.checked)document.querySelector('input[name="review-mode"][value="flash"]').checked=true;
+  byId('review-setup').showModal();
+}
+function beginReview(){
+  const mode=document.querySelector('input[name="review-mode"]:checked').value;
+  const order=byId('review-order').value,direction=byId('review-direction').value;
+  let deck=chosenCards();
+  const pool=[...deck]; let total=deck.length;
+  if(!total)return;
+  if(order==='random')deck=shuffled(deck);
+  else if(order==='weak')deck=shuffled(deck).sort((a,b)=>Number(!!a.learned)-Number(!!b.learned)||((b.mistakes||0)-(b.streak||0))-((a.mistakes||0)-(a.streak||0)));
+  else deck=deck.sort((a,b)=>b.at-a.at);
+  byId('review-setup').close();
+  const review=byId('review'),round=byId('round');
+  let n=0,correct=0,missed=[];
+  function finish(){
+    const rate=Math.round(correct/total*100);
+    const badge=node('div','review-finish');badge.append(icon('check'),node('strong','',rate+'%'),node('span','','正解率'));
+    round.replaceChildren(badge,node('h3','','復習が終わりました'),node('p','',total+'枚中 '+correct+'枚を覚えました。'));
+    const actions=node('div','row review-actions');
+    if(missed.length)actions.append(control('button','flip','苦手な'+missed.length+'枚を復習',()=>{
+      deck=shuffled(missed);total=deck.length;n=0;correct=0;missed=[];render();
+    }));
+    actions.append(control('button primary','check','完了',()=>review.close()));
+    round.append(actions);
+  }
+  function render(){
+    if(n>=deck.length){finish();return}
+    const entry=deck[n],reverse=direction==='back'||direction==='random'&&Math.random()>.5;
+    const question=reverse?entry.translation:entry.original,answer=reverse?entry.original:entry.translation;
+    const code=reverse?entry.to:entry.from,answerCode=reverse?entry.from:entry.to;
+    let resolved=false;
+    const top=node('div','review-top');top.append(node('span','',(n+1)+' / '+deck.length+' 枚'),node('span','',correct+' 正解'));
+    const progress=node('progress');progress.max=deck.length;progress.value=n;progress.setAttribute('aria-label','復習の進み具合');
+    const face=node('div','review-face');face.append(node('div','study-language',languageName(code)),node('strong','',question));
+    const audio=control('icon-button','volume','問題を読み上げ',()=>speak(question,code,audio),true);face.append(audio);
+    const body=node('div','review-question'),feedback=node('div','review-feedback');
+    const actions=node('div','row review-actions');
+    const next=learned=>{
+      if(resolved)return;resolved=true;
+      if(!setLearned(entry,learned,true)){resolved=false;return}
+      if(learned)correct++;else missed.push(entry);
+      n++;render();
+    };
+    function revealResult(yes){
+      if(resolved||body.dataset.checked)return;
+      body.dataset.checked='true';
+      const fields=body.querySelectorAll('button,input');fields.forEach(field=>field.disabled=true);
+      feedback.replaceChildren(node('strong',yes?'answer-good':'answer-bad',yes?'正解！':'もう一度覚えよう'),node('p','',answer));
+      const speakAnswer=control('icon-button','volume','正解を読み上げ',()=>speak(answer,answerCode,speakAnswer),true);feedback.append(speakAnswer);
+      actions.replaceChildren(control('button primary','arrow','次へ',()=>next(yes)));
+      actions.firstElementChild.focus();
+    }
+    const choices=shuffled([...new Set(pool.filter(c=>(reverse?c.from:c.to)===answerCode).map(c=>reverse?c.original:c.translation))].filter(v=>normalizeAnswer(v)!==normalizeAnswer(answer))).slice(0,3);
+    if(mode==='choice'&&choices.length===3){
+      body.append(node('p','review-label','正しい訳文を選んでください'));
+      for(const value of shuffled([answer,...choices])){
+        const option=node('button','quiz-option',value);option.type='button';
+        option.onclick=()=>{option.classList.add(value===answer?'correct':'incorrect');revealResult(value===answer);[...body.querySelectorAll('.quiz-option')].find(b=>b.textContent===answer)?.classList.add('correct')};
+        body.append(option);
+      }
+    }else if(mode==='spell'){
+      const form=node('form','spell-form'),field=node('input','polished-select');field.placeholder='訳文を入力';field.required=true;field.autocomplete='off';field.spellcheck=false;field.setAttribute('aria-label','答え');
+      const submit=node('button','button primary','答え合わせ');submit.type='submit';form.append(field,submit);form.onsubmit=e=>{e.preventDefault();revealResult(normalizeAnswer(field.value)===normalizeAnswer(answer))};body.append(form,control('button','flip','答えを見る',()=>revealResult(false)));
+    }else{
+      let shown=false;
+      const flip=control('button secondary','flip','答えを見る',()=>{
+        if(shown)return;shown=true;
+        feedback.replaceChildren(node('span','study-language',languageName(answerCode)),node('strong','',answer));
+        actions.replaceChildren(control('button','flip','もう一度',()=>next(false)),control('button primary','check','覚えた',()=>next(true)));
+        flip.disabled=true;animate(feedback,[{opacity:.5,transform:'translateY(3px)'},{opacity:1,transform:'none'}]);
+      });body.append(flip);
+    }
+    round.replaceChildren(top,progress,face,body,feedback,actions);
+    review.scrollTop=0;
+    enter(face);
+  }
+  render();review.showModal();
+}
+function initEnhancements(){
+  const context=byId('translation-context');
+  if(!['standard','daily','school','polite'].includes(prefs.context))prefs.context='standard';
+  context.value=prefs.context;
+  const contextNote=()=>{byId('context-note').textContent=prefs.context==='standard'?'':'一部の日本語表現を場面に合わせて補正';};
+  contextNote();
+  context.onchange=()=>{prefs.context=context.value;savePrefs();contextNote();if(input.value.trim())queueTranslation(0);};
+  byId('confirm-cancel').onclick=()=>byId('confirm-dialog').close('cancel');
+  byId('confirm-accept').onclick=()=>byId('confirm-dialog').close('delete');
+  byId('confirm-dialog').addEventListener('cancel',()=>byId('confirm-dialog').returnValue='cancel');
+  byId('save-new-group').onclick=()=>editGroup(null,'save');
+  byId('save-destination').addEventListener('close',()=>{destinationEntry=null});
+  byId('start-review').onclick=beginReview;
+
+}
+
+
+initEnhancements();
 showPage();
 updateInputControls();
 updateTranslation();

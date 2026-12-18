@@ -79,6 +79,7 @@ function normalizeIncoming(payload,requireCards=false){
       at:!shared&&Number.isFinite(row.at)&&Math.abs(row.at)<8.64e15?row.at:now};
     if(card){
       item.learned=!shared&&row.learned===true;
+      if(!shared){for(const field of ["attempts","mistakes","streak"]){if(Number.isSafeInteger(row[field])&&row[field]>=0)item[field]=row[field]}if(Number.isFinite(row.lastReview)&&row.lastReview>=0)item.lastReview=row.lastReview;}
       item.groupId=ids.has(row.groupId)?row.groupId:'';
     }
     return item;

@@ -25,9 +25,10 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2048%22%20fill%3D%22none%22%3E%3Cpath%20fill%3D%22%236952eb%22%20d%3D%22M3%2021C3%2010%2011%204%2024%204s21%206%2021%2017v3c0%2011-9%2017-21%2017-3%200-6%200-9-1L7%2044q-2%201-2-2l2-9q-4-4-4-12%22%2F%3E%3Cg%20fill%3D%22white%22%3E%3Crect%20x%3D%2214%22%20y%3D%2216%22%20width%3D%224.6%22%20height%3D%229%22%20rx%3D%222.3%22%2F%3E%3Crect%20x%3D%2229.4%22%20y%3D%2216%22%20width%3D%224.6%22%20height%3D%229%22%20rx%3D%222.3%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M20%2028q4%204.2%208%200%22%20stroke%3D%22white%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E">
   <link rel="apple-touch-icon" href="./icon.png">
   <link rel="manifest" href="./app.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=330">
-  <script defer src="./app.js?v=330"></script>
-  <script defer src="./transfer.js?v=330"></script>
+  <link rel="stylesheet" href="./styles.css?v=400">
+  <script defer src="./app.js?v=400"></script>
+  <script defer src="./transfer.js?v=400"></script>
+  <script defer src="./collaboration.js?v=400"></script>
 </head>
 <body>
 <header><div class="bar">
@@ -48,7 +49,7 @@
 <section id="translate-page" class="page" aria-label="翻訳">
 <div class="translator" id="translate-title">
 <div class="langs"><div class="lang source"><span class="language-badge" aria-hidden="true"></span><span id="source-name"></span><span data-icon="chevron"></span><select id="source-language" aria-label="翻訳元"></select></div><button type="button" id="swap" class="icon-button" aria-label="言語を入れ替え" title="言語を入れ替え" ><span data-icon="swap"></span></button><div class="lang target"><span class="language-badge" aria-hidden="true"></span><span id="target-name"></span><span data-icon="chevron"></span><select id="target-language" aria-label="翻訳先"></select></div></div>
-<div class="panes">
+<div class="context-bar"><label for="translation-context"><span data-icon="sparkle"></span> 翻訳の場面</label><select id="translation-context" aria-label="翻訳の場面"><option value="standard">標準</option><option value="daily">日常会話</option><option value="school">学校・授業</option><option value="polite">丁寧な会話</option></select><span id="context-note" class="context-note" aria-live="polite"></span></div><div class="panes">
 <div class="pane input">
 <textarea id="source-text" translate="no" dir="auto" aria-label="原文" placeholder="翻訳したい言葉を入力" rows="4" maxlength="3000" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
 <button type="button" id="clear-text" class="icon-button" aria-label="入力をクリア" title="入力をクリア" hidden><span data-icon="x"></span></button>
@@ -96,7 +97,7 @@
         <div class="deck-heading"><h1 id="cards-title">保存カード</h1><button class="button" id="deck-open"><span data-icon="share"></span>カードを共有</button></div>
         <div class="row"><button type="button" id="practice" class="button" aria-label="復習する" title="復習する" ><span data-icon="flip"></span><span>復習する</span></button><button type="button" class="button primary" id="manual-card"><span data-icon="plus"></span>カードを作る</button></div>
       </div>
-      <div class="group-bar">
+      <div id="study-summary" class="study-summary" aria-label="学習状況"><div><span class="summary-label">学習状況</span><strong id="study-progress-count">0 / 0 枚</strong><span id="study-progress-text">覚えたカード</span></div><div class="summary-meter"><progress id="study-progress" max="1" value="0" aria-label="習得率"></progress><span id="study-progress-percent">0%</span></div><button type="button" class="button" id="collab-open"><span data-icon="cards"></span>共同グループ</button></div><div class="group-bar">
         <div id="group-tabs" role="group" aria-label="グループで絞り込み"></div>
         <button type="button" class="button" id="new-group"><span data-icon="plus"></span>グループ</button>
       </div>
@@ -115,6 +116,19 @@
     </section>
   </main>
 
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-description" class="confirm-modal">
+    <div class="confirm-symbol"><span data-icon="trash"></span></div><h2 id="confirm-title">削除しますか？</h2><p id="confirm-description"></p><div id="confirm-preview" hidden></div>
+    <div class="dialog-footer"><button class="button secondary" id="confirm-cancel" type="button" autofocus>キャンセル</button><button class="button danger" id="confirm-accept" type="button"><span data-icon="trash"></span>削除する</button></div>
+  </dialog>
+  <dialog id="save-destination" aria-labelledby="save-title">
+    <div class="dialog-heading"><h2 id="save-title">カードの保存先</h2><button class="icon-button" data-close type="button" aria-label="閉じる"><span data-icon="x"></span></button></div>
+    <div id="save-preview" class="save-preview"></div><div id="save-group-list" class="destination-list"></div><button id="save-new-group" class="button" type="button"><span data-icon="plus"></span>新しいグループ</button><div class="dialog-footer"><button data-close class="button secondary">キャンセル</button></div>
+  </dialog>
+  <dialog id="review-setup" aria-labelledby="setup-title"><div class="dialog-heading"><h2 id="setup-title">復習の設定</h2><button class="icon-button" type="button" data-close aria-label="閉じる"><span data-icon="x"></span></button></div>
+  <p id="setup-count"></p>
+  <label class="review-field" for="review-mode">問題形式</label><div class="review-modes" id="review-mode"><label><input type="radio" name="review-mode" value="flash" checked><span><b>フラッシュカード</b><small>めくって覚える</small></span></label><label><input type="radio" name="review-mode" value="choice"><span><b>4択クイズ</b><small>正しい訳を選ぶ</small></span></label><label><input type="radio" name="review-mode" value="spell"><span><b>入力問題</b><small>訳文を入力する</small></span></label></div>
+  <label class="review-field" for="review-order">出題順</label><select id="review-order" class="polished-select"><option value="weak">苦手・未習得を優先</option><option value="random">ランダム</option><option value="recent">新しい順</option></select><label class="review-field" for="review-direction">問題の向き</label><select id="review-direction" class="polished-select"><option value="front">原文 → 訳文</option><option value="back">訳文 → 原文</option><option value="random">両方向ランダム</option></select><button class="button primary" id="start-review" type="button">復習を始める</button></dialog>
+  <dialog id="copy-fallback" aria-labelledby="copy-fallback-title"><div class="dialog-heading"><h2 id="copy-fallback-title">リンクをコピー</h2><button class="icon-button" data-close type="button" aria-label="閉じる"><span data-icon="x"></span></button></div><input id="copy-fallback-value" class="polished-select" readonly aria-label="共有用リンク"><p>リンクを選択してコピーしてください。</p></dialog>
   <dialog id="card-dialog" aria-labelledby="dialog-title">
     <form id="card-form">
       <div class="dialog-heading">
@@ -145,6 +159,7 @@
       <p class="form-message" id="card-message" aria-live="polite"></p>
     </form>
   </dialog>
+  <dialog id="collab-dialog" aria-labelledby="collab-title"><div class="dialog-heading"><h2 id="collab-title">共同グループ</h2><button type="button" class="icon-button" data-close aria-label="閉じる"><span data-icon="x"></span></button></div><div id="collab-content"></div></dialog>
   <dialog id="move-dialog" aria-labelledby="move-title">
     <div class="dialog-heading"><h2 id="move-title">グループに移動</h2><button type="button" class="icon-button" aria-label="閉じる" data-close><span data-icon="x"></span></button></div>
     <button class="button" id="move-new-group" type="button"><span data-icon="plus"></span>新しいグループを作る</button>
